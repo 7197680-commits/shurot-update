@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2148">
+<title>מעקב שורות</title>
+<link rel="stylesheet" href="app.css?my9q1hho">
+<link rel="stylesheet" href="tokens.css?my9q1hho">
+<link rel="stylesheet" href="glow.css?my9q1hho">
+</head>
+<body>
+<div id="intro" aria-hidden="true"></div>
+<main><div id="head"></div><div id="scene"></div><div id="view"></div></main>
+<nav id="nav" aria-label="ניווט ראשי"></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="sheet" hidden></div>
+<script>
+/* אם משהו נכשל בפתיחה רואים מה קרה, ולא נשארים על מסך תקוע */
+(function () {
+  var shown = false;
+  function show(t) {
+    if (shown) return; shown = true; var i = document.getElementById('intro'); if (i) i.style.display = 'none';
+    var d = document.createElement('div'); d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:99;background:#fff;color:#0F2148;border:2px solid #8F2928;border-radius:16px;padding:14px;font-size:16px;line-height:1.4';
+    var p = document.createElement('p'); p.style.margin = '0 0 10px'; p.textContent = 'משהו השתבש. הנתונים שמורים. אפשר לצלם את זה: ' + t;
+    var b = document.createElement('button'); b.style.cssText = 'min-height:48px;padding:0 20px;border-radius:12px;background:#0F2148;color:#fff;font-size:18px;border:0'; b.textContent = 'לפתוח מחדש'; b.onclick = function () { location.reload(); };
+    d.appendChild(p); d.appendChild(b); document.body.appendChild(d);
+  }
+  window.onerror = function (m, f, l) { show(m + ' (' + String(f).split('/').pop() + ':' + l + ')'); };
+  setTimeout(function () { var i = document.getElementById('intro'); if (i) i.style.display = 'none'; if (!READY()) show('המסך לא נטען'); }, 6000);
+  function READY() { return document.getElementById('view') ? document.getElementById('view').children.length > 0 : document.getElementById('clock') && document.getElementById('clock').textContent; }
+})();
+</script>
+<script src="texts.js?my9q1hho"></script>
+<script src="core.js?my9q1hho"></script>
+<script src="scene.js?my9q1hho"></script>
+<script src="page.js?my9q1hho"></script>
+<script src="cheer.js?my9q1hho"></script>
+<script src="tools.js?my9q1hho"></script>
+<script src="asks.js?my9q1hho"></script>
+<script src="brain.js?my9q1hho"></script>
+<script src="web.js?my9q1hho"></script>
+<script src="app.js?my9q1hho"></script>
+</body>
+</html>
