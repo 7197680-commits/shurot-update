@@ -50,7 +50,7 @@
   }
   function hmName(h) { return h.m === 'adar' && h.leap ? 'אדר ב׳' : HM[h.m]; }
   function hebrew(k) { var h = C.heb(k); return gem(h.d) + ' ב' + hmName(h); }
-  function parse(s) { S = JSON.parse(s); K = C.conf(S.conf); S.time = S.entries.filter(C.isTime); S.entries = S.entries.filter(function (e) { return !C.isTime(e); }); spot(); }
+  function parse(s) { S = JSON.parse(s); if (S.light) S.focus = false; K = C.conf(S.conf); S.time = S.entries.filter(C.isTime); S.entries = S.entries.filter(function (e) { return !C.isTime(e); }); spot(); }
   /* מכשיר שרואה רק את השורות של היום מקבל בהרשאות (at) את המקום בעמוד בתחילת היום, וסופר משם. S.spot: האם המקום ידוע */
   function spot() {
     var p = S.p || {}, a = p.at, w = cur(); S.spot = !S.member || !!(p.month || p.book || p.pay); if (S.spot) return;
@@ -152,34 +152,54 @@
   function head() {
     var d = new Date(), h = hebrew(now()), x = C.holiday(now()), q = C.slot(K, now()), n = unread();
     return '<div class="top2"><div class="g"><h1>יום ' + DAYS[d.getDay()] + '</h1><p class="date">' + h + ' ' + gem(C.heb(now()).y % 1000) + ' · ' + d.getDate() + ' ב' + MONTHS[d.getMonth()] + '</p>' + (x || q.s ? '<p class="date"><b>' + (x || SEASON[q.s]) + '</b></p>' : '') + '</div>' +
-      (talk() && !S.member ? '<button class="ib chat" data-a="msgs" aria-label="הודעות' + (n ? ', ' + n + ' חדשות' : '') + '">' + icon('chat') + (n ? '<em>' + n + '</em>' : '') + '</button>' : '') + '</div>';
+      (talk() && !S.member ? '<button class="ib chat" data-a="msgs" aria-label="הודעות' + (n ? ', ' + n + ' חדשות' : '') + '">' + icon('chat') + (n ? '<em>' + n + '</em>' : '') + '</button>' : '') + (S.web || !S.ready ? '' : '<button class="ib chat upd' + (newer() ? ' new' : '') + '" data-a="updsheet" aria-label="עדכון האפליקציה' + (newer() ? ', יש גרסה חדשה' : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14"/></svg></button>') + '</div>';
+  }
+  function newer() { return S.hostApp > S.ver || !!(S.upd && S.upd.code > S.ver); }
+  /* המילים של השורה הבאה, מתוך התיקון */
+  function tikLine() {
+    var w = cur(), x; if (!TK.fits(w)) return ''; x = TK.at(w, C.count(S.entries, w.id) + w.off); if (!x) return S.viewer ? '' : '<button class="line" data-a="tikkun"><span class="g"><b>באיזה עמוד בתורה אתה?</b><small>בוחרים פעם אחת, והמילים של השורה יופיעו כאן</small></span>' + icon('left') + '</button>';
+    var k = TK.weight(x.p, x.l), t = TK.size(k), n = TK.note(x.p, x.l); return '<button class="tikbox" data-a="tikkun" aria-label="לפתוח את התיקון"><small><b>' + TK.title(x) + '</b> · ' + esc(TK.parsha(x.p, x.l)) + (t ? ' · <em>' + t + '</em>' : '') + (n ? ' · <em>' + esc(n) + '</em>' : '') + '</small>' + TK.one(x.p, x.l) + '</button>';
   }
   /* כמה כתבתי וכמה נשאר: הדבר הראשון שרואים */
   function hero() {
     var k = now(), n = C.totals(S.entries)[k] || 0, w = cur(), p = C.position(S.entries, w), q = C.slot(K, k), moed = q.t === 'moed', G = moed ? 0 : wantNow(), left = Math.max(0, G - n), m = C.period(k, K.start), day = 0, mon = 0, priced = false, x = scoreNow(), o;
     var by = q.set && G === q.n ? q.s ? ', לפי התכנון לבין הזמנים' : q.t === 'fri' ? ', לפי התכנון ליום שישי' : q.t === 'motz' ? ', לפי התכנון למוצאי שבת' : '' : '';
-    o = '<section class="page hero">' + (K.works.length > 1 && !live() ? works() : '') + '<div class="pair' + (x ? ' three' : '') + '"><div><span>' + (S.viewer ? 'נכתבו היום' : 'כתבתי היום') + '</span><b>' + n + '</b></div>' + (G ? '<div class="' + (left ? 'left' : 'full') + '"><span>' + (left ? 'נשאר להיום' : 'היעד הושג') + '</span><b>' + (left || (n > G ? '+' + (n - G) : '✓')) + '</b></div>' : '') + scoreBox(x) + '</div>';
+    o = '<section class="page hero">' + (K.works.length > 1 && !live() ? works() : '') + '<div class="pair' + (x ? ' three' : '') + '"><div><span>' + (S.viewer ? 'נכתבו היום' : 'כתבתי היום') + '</span><b>' + n + '</b></div>' + (G ? '<div class="' + (left ? 'left' : 'full') + '"><span>' + (left ? 'נשאר להיום' : 'היעד הושג') + '</span><b>' + (left || (n > G ? '\u200e+' + (n - G) : '✓')) + '</b></div>' : '') + scoreBox(x) + '</div>';
     if (G) { var pc = Math.min(100, Math.round(n / G * 100)); o += '<div class="meter" role="img" aria-label="' + pc + ' אחוז מהיעד של היום"><i style="width:' + Math.max(1, pc) + '%"></i></div><p class="goal">מתוך ' + lines(G) + ' להיום' + by + '</p>' + scoreLine(x); }
     else o += '<p class="goal">' + (moed ? 'חול המועד. היום לא כותבים' : q.set && q.n === 0 ? 'היום לא תוכננה כתיבה' : 'עוד לא נקבע יעד להיום') + '</p>' + (moed || q.set || S.viewer ? '' : '<button class="btn" data-a="goal">לקבוע יעד יומי</button>');
     var spot = '<span class="g"><b>' + (p.line ? 'שורה ' + p.line + ' מתוך ' + w.lines : 'בתחילת ה' + esc(w.name)) + '</b><small>' + (p.line ? 'נשארו ' + p.left + ' לסוף ה' + esc(w.name) : w.lines + ' שורות לכתוב') + '</small></span>';
-    o += S.viewer ? '<div class="line">' + spot + '</div>' : '<button class="line" data-a="where" aria-label="לעדכן באיזו שורה אני עכשיו">' + spot + icon('pen') + '</button>';
+    o += S.viewer ? '<div class="line">' + spot + '</div>' : '<button class="line" data-a="where" aria-label="לעדכן באיזו שורה אני עכשיו">' + spot + icon('pen') + '</button>' + ((w.aside || []).length ? '<button class="line" data-a="pages"><span class="g"><b>' + (w.aside.length === 1 ? 'שורה ' + w.aside[0].line + ' מחכה להשלמה' : w.aside.length + ' ' + esc(w.plural) + ' מחכים להשלמה') + '</b><small>לחזור ולהשלים</small></span>' + icon('left') + '</button>' : '');
+    o += tikLine();
     if (pay() && !live()) { K.works.forEach(function (x) { if (!x.price) return; priced = true; day += C.units(S.entries, x, k, C.shift(k, 1)).pay; mon += C.units(S.entries, x, m.from, m.to).pay; }); if (priced) o += '<div class="cash"><span>נכנס היום<b>' + money(day) + '</b></span><span>נכנס החודש<b>' + money(mon) + '</b></span></div>'; }
     return o + '</section>';
   }
   /* הציון היומי. כתיבה שעוד רצה, או שעוד לא ענו כמה נכתב בה, לא נכנסת לקצב */
   function scoreNow() {
     var r = live(), p = S.pend, cut = r ? r.at : p && p.slot ? p.long ? p.run || p.slot : p.slot : 0;
-    return C.score(S.entries, S.viewer && !K.showTime ? [] : S.time, K, now(), wantNow(), cut);
+    return C.score(S.entries, S.viewer && !K.showTime ? [] : S.time, K, now(), wantNow(), Date.now(), cut);
   }
   /* הציון לצד "כתבתי" ו"נשאר", כדי שכפתור הכתיבה יישאר במסך הראשון. נגיעה מסבירה איך הוא מחושב */
   function scoreBox(x) { return x ? '<button data-a="score" aria-label="הציון של היום ' + x.score + ' מתוך 100, ' + x.name + '. איך הוא מחושב"><span>הציון היומי</span><b>' + x.score + '</b></button>' : ''; }
-  function scoreLine(x) { return x ? '<p class="goal hourly">' + x.done + '% מהיעד' + (x.hour ? ' · ' + lines(Math.round(x.hour)) + ' לשעה' + (x.rate ? ' (' + x.rate + '% מהרגיל)' : '') : '') + '</p>' : ''; }
+  function scoreLine(x) { return x ? '<p class="goal hourly">עברו ' + x.past + '% מהיום' + (x.hour ? ' · ' + lines(Math.round(x.hour)) + ' לשעה' + (x.rate ? ' (' + x.rate + '% מהרגיל)' : '') : '') + '</p>' : ''; }
   function today() {
     var o = '';
     if (S.asker && !S.canNotify) o += '<div class="warn"><b>ההתראות חסומות במכשיר הזה.</b> בלי אישור, השאלה לא תקפוץ.<button class="btn main" data-a="perm">לאשר התראות</button></div>';
-    o += hero() + homeCard() + (S.viewer ? '' : updCard()) + clockBtn() + askCard() + brainCard() + (S.viewer ? '' : toolsCard()) + coinCard() + (S.viewer ? '' : recapCard());
+    // בזמן כתיבה השעון ראשון. בלי כתיבה: המספרים, התחלה, ורישום בנגיעה אחת
+    if (live()) o += clockBtn() + homeCard() + coinCard() + hero() + (S.viewer ? '' : updCard() + toolsCard());
+    else o += hero() + homeCard() + (S.viewer ? '' : updCard()) + clockBtn() + (S.viewer ? '' : toolsCard()) + askCard() + (BR && BR.ready ? brainCard() : '') + coinCard() + (S.viewer ? '' : recapCard());
     if (!S.viewer) o += '<div class="two solo"><button class="btn" data-a="rec">לרשום שורות ביד</button><button class="btn" data-a="day" data-v="' + now() + '">רישומי היום</button></div><div class="two solo"><button class="btn" data-a="tools">כלי כתיבה</button><button class="btn" data-a="buyers">עדכון לקונה</button></div>';
-    return o + cheerCard() + planCard(false) + (insight() || yesterday());
+    return o + cheerCard() + planFold() + (insight() || yesterday()) + (BR && BR.ready ? '' : brainCard());
+  }
+
+  /* רישום בנגיעה אחת, בלי לפתוח חלון. כשהטאבלט סופר לבד, או כשיש שאלה פתוחה על הכתיבה האחרונה, אין צורך בו */
+  function quick() {
+    if (S.viewer || live() || rowsOf() || S.pend && S.pend.slot) return '';
+    return '<div class="quick"><b id="quickT">כתבתי עכשיו</b><div role="group" aria-labelledby="quickT">' + S.amounts.map(function (a) { return '<button data-a="add" data-v="' + a + '" aria-label="הוספת ' + lines(a) + '">\u200e+' + a + '</button>'; }).join('') + '</div></div>';
+  }
+  /* סיום הספר במסך הבית: שורה אחת, והפרטים נפתחים בנגיעה */
+  function planFold() {
+    var q = planOf(), s = q && q.s; if (!q || s.state === 'over') return planCard(false);
+    return fold('goalbook', 'סיום הספר: ' + s.pct + '%', s.state === 'done' ? 'הכל נכתב. מזל טוב!' : s.end ? 'בקצב הזה: ' + long(s.end) : 'עד ' + long(q.p.to), function () { return planCard(false); });
   }
 
   /* שישי ומוצאי שבת הקרובים */
@@ -322,17 +342,25 @@
     var l = (x.l || []).slice(-5).reverse(), a = (x.l || []).map(function (y) { return y[1]; }), avg = C.mean(a), o = '<section class="page"><b class="t">' + (x.train ? 'אימון בטאבלט' : 'בטאבלט הכתיבה') + '</b>';
     if (on) o += rowNow(x);
     if (x.say && Date.now() - x.say.at < 6e5) o += '<p><b>' + esc(x.say.t) + '</b></p>';
-    if (l.length) o += '<p class="note">' + (a.length === 1 ? 'שורה אחת' : lines(a.length)) + ' היום, ' + mmss(avg * 1000) + ' לשורה בממוצע.</p><div class="rows">' + l.map(function (y, i) { return '<span><small>' + hm(y[3]) + '</small><b>' + mmss(y[1] * 1000) + '</b></span>'; }).join('') + '</div>' + (a.length > 5 ? '<button class="btn plain" data-a="allrows">כל השורות של היום</button>' : '');
+    if (l.length) o += '<p class="note">' + (a.length === 1 ? 'שורה אחת' : lines(a.length)) + ' היום, ' + mmss(x.avg ? x.avg[0] : avg * 1000) + ' לשורה בממוצע' + (x.avg ? ', ' + esc(x.avg[1]) : '') + '.</p><div class="rows">' + l.map(function (y, i) { return '<span><small>' + hm(y[3]) + '</small><b>' + mmss(y[1] * 1000) + '</b></span>'; }).join('') + '</div>' + (a.length > 5 ? '<button class="btn plain" data-a="allrows">כל השורות של היום</button>' : '');
     return o + '</section>';
   }
   function rowTick() { var x = rowsOf(), t = x && $('rLeft') ? rowLeft(x) : null; if (t === null) return; $('rLeft').textContent = (t < 0 ? '+' : '') + mmss(Math.abs(t)); $('rLeft').className = t < 0 ? 'over' : ''; }
   /* יש גרסה חדשה */
   function updCard() { return S.upd && S.upd.code > S.ver ? '<section class="page"><b class="t">יש גרסה חדשה לאפליקציה</b>' + (S.upd.notes ? '<p>' + esc(S.upd.notes) + '</p>' : '') + '<button class="btn main" data-a="update" data-v="net">לעדכן עכשיו</button></section>' : ''; }
+  /* כמה נשאר לכתיבה הזאת: שורות וזמן. גם אצל מי שצופה, לפי מה שמותר לו */
+  function sess() { return C.session(S.entries, K, Date.now(), goalOf(now()), S.member, S.member && !(S.p.today || S.p.month || S.p.book || S.p.pay)); }
+  function aimName(w, line) { return line === w.lines ? 'סוף ה' + w.name : 'שורה ' + line; }
+  function sessLine() {
+    var x = sess(), a; if (!x) return ''; if (x.kind === 'aim' && !x.left) return '<p><b>השורות עד ' + esc(x.page ? 'סוף ה' + x.name : 'שורה ' + x.line) + ' כבר נכתבו.</b></p>';
+    a = x.kind === 'aim' ? (x.left === 1 ? 'שורה נשארה עד ' : 'שורות נשארו עד ') + (x.page ? 'סוף ה' + x.name : 'שורה ' + x.line) : x.kind === 'end' ? 'שורות עוד ייכנסו, בערך' : x.left === 1 ? 'שורה נשארה ליעד של היום' : 'שורות נשארו ליעד של היום';
+    return '<div class="calc sess"><div><b>' + x.left + '</b><span>' + esc(a) + '</span></div>' + (x.ms ? '<div><b class="s">' + dur(Math.max(1, Math.round(x.ms / 6e4))) + '</b><span>' + (x.kind === 'end' ? 'נשארו בכתיבה' : 'נשאר, בערך' + (look().on ? '' : '. עד ' + clock(Date.now() + x.ms))) + '</span></div>' : '') + '</div>';
+  }
   function clockBtn() {
     if (S.viewer) return K.showTime ? nowCard() : '';
     var r = live(), l = look();
-    if (!r) return pendCard() + '<button class="btn clock" data-a="run" data-hold="quick">' + icon('clock') + '<span>מתחיל לכתוב</span></button><div class="two"><button class="btn" data-a="timer">לכתוב עם טיימר</button><button class="btn" data-a="train">מצב אימון</button></div>';
-    var o = '<section class="page running' + (l.on ? ' rest' : '') + (r.train ? ' train' : '') + '"><b class="t">' + (r.train ? 'אימון. ' : '') + (l.wait ? 'ההפסקה נגמרה. ממשיכים?' : l.free && l.on ? 'הפסקה בלי הגבלת זמן' : l.on ? l.until ? 'הפסקה עד ' + clock(l.until) : 'מארגנים משהו מהצד' : l.end ? 'כותבים עד ' + clock(l.end) : 'השעון פועל') + '</b>' + glass(l) + rowLine();
+    if (!r) return pendCard() + '<button class="btn clock" data-a="run" data-hold="quick">' + icon('clock') + '<span>מתחיל לכתוב</span></button>' + quick() + '<div class="two"><button class="btn" data-a="timer">לכתוב עם טיימר</button><button class="btn" data-a="train">מצב אימון</button></div>';
+    var o = '<section class="page running' + (l.on ? ' rest' : '') + (r.train ? ' train' : '') + '"><b class="t">' + (r.train ? 'אימון. ' : '') + (l.wait ? 'ההפסקה נגמרה. ממשיכים?' : l.free && l.on ? 'הפסקה בלי הגבלת זמן' : l.on ? l.until ? 'הפסקה עד ' + clock(l.until) : 'מארגנים משהו מהצד' : l.end ? 'כותבים עד ' + clock(l.end) : r.aim ? 'כותבים עד ' + esc(aimName(C.work(K, r.work) || cur(), r.aim.line)) : 'השעון פועל') + '</b>' + glass(l) + rowLine() + sessLine();
     if (l.on) o += '<p>' + (l.wait ? 'השעון עומד, והוא ימשיך רק כשתלחץ.' : l.until ? 'מותר להשתמש בטלפון. הזמן הזה לא נספר ככתיבה, והשעון ימשיך רק כשתלחץ.' : 'הזמן הזה לא נספר ככתיבה, עד שחוזרים.') + '</p><button class="btn main" data-a="resume">חוזרים לכתוב</button><div class="two">' + (l.until ? '<button class="btn" data-a="longer" data-v="5">עוד 5 דקות הפסקה</button>' : '') + '<button class="btn" data-a="stop">סיימתי לכתוב</button></div><button class="btn plain" data-a="runmore">עוד אפשרויות</button>';
     else o += (r.train ? '<p class="note">הכול עובד רגיל, רק שהשורות והזמן לא נספרים.</p>' : '') + (l.off >= 6e4 ? '<p class="note">הפסקות עד עכשיו: ' + dur(l.off / 6e4) + ', והן לא נספרות.</p>' : '') + (r.end && r.by ? '<p class="reason">שעת הסיום שונתה מהמכשיר: <b>' + esc(r.by) + '</b></p>' : '') +
       '<button class="btn main" data-a="stop">סיימתי לכתוב</button><div class="two"><button class="btn" data-a="brk">הפסקה</button><button class="btn" data-a="runmore">שעת סיום ועוד</button></div>';
@@ -341,7 +369,8 @@
   /* סיכום הכתיבה שהסתיימה, בשלוש השעות שאחריה. לא חשוב באיזה מכשיר סיימו */
   function recapCard() {
     var r = live() || S.pend && S.pend.slot ? null : C.recap(S.entries, S.time, S.conf && S.conf.ended), x; if (!r || Date.now() - r.to > 108e5) return ''; x = r.usual && r.n ? Math.round((r.avg - r.usual) / 1000) : null;
-    return '<section class="page recap"><b class="t">הכתיבה האחרונה</b><p>מ-' + clock(r.from) + ' עד ' + clock(r.to) + '</p><div class="tri">' + [[r.n, r.n === 1 ? 'שורה' : 'שורות'], [r.m < 60 ? r.m : hm(r.m), r.m < 60 ? 'דקות' : 'שעות']].concat(r.n ? [[mmss(r.avg), 'לשורה']] : []).map(function (y) { return '<div><b>' + y[0] + '</b><span>' + y[1] + '</span></div>'; }).join('') + '</div>' + (x === null || !r.usual ? '' : '<p>' + (Math.abs(x) < 5 ? 'זה הקצב הרגיל שלך.' : x < 0 ? 'כל שורה הייתה מהירה ב-' + mmss(-x * 1000) + ' מהרגיל.' : 'כל שורה לקחה ' + mmss(x * 1000) + ' יותר מהרגיל.') + '</p>') + '</section>';
+    var z = K.rows && K.rows.last, own = z && z[0] === r.from && z[1] === r.n; // נכתב כולו בטאבלט: הממוצע לפי מה שנבחר שם
+    return '<section class="page recap"><b class="t">הכתיבה האחרונה</b><p>מ-' + clock(r.from) + ' עד ' + clock(r.to) + '</p><div class="tri">' + [[r.n, r.n === 1 ? 'שורה' : 'שורות'], [r.m < 60 ? r.m : hm(r.m), r.m < 60 ? 'דקות' : 'שעות']].concat(r.n ? [[mmss(own ? z[2] : r.avg), 'לשורה']] : []).map(function (y) { return '<div><b>' + y[0] + '</b><span>' + y[1] + '</span></div>'; }).join('') + '</div>' + (x === null || !r.usual ? '' : '<p>' + (Math.abs(x) < 5 ? 'זה הקצב הרגיל שלך.' : x < 0 ? 'כל שורה הייתה מהירה ב-' + mmss(-x * 1000) + ' מהרגיל.' : 'כל שורה לקחה ' + mmss(x * 1000) + ' יותר מהרגיל.') + '</p>') + '</section>';
   }
   /* השאלה שנשארה אחרי שהטיימר נגמר */
   function pendCard() {
@@ -355,7 +384,7 @@
     var r = live(), l = look(), t = C.two(new Date().getHours()) + ':' + C.two(new Date().getMinutes()), next = C.planned(K, now()).filter(function (b) { return b.to > t; }), can = !S.member || S.p.end, o;
     if (r) {
       var after = next.filter(function (b) { return l.end ? b.from > clock(l.end) : b.from > t; });
-      o = '<section class="page running' + (l.on ? ' rest' : '') + '"><b class="t">' + who() + ' ' + (l.on ? 'בהפסקה' + (l.until && !l.wait ? ' עד ' + clock(l.until) : '') : r.train ? 'באימון עכשיו' : 'כותב עכשיו') + '</b>' + (l.end && !l.on ? '<p class="until">עד ' + clock(l.end) + '</p>' : '') + glass(l) + (l.on ? '<p>אחר כך הוא ממשיך לכתוב.</p>' : l.end ? '' : '<p>התחיל ב-' + clock(r.at) + ', ועוד לא קבע מתי לסיים.</p>') + (after.length ? '<p class="note">אחר כך הוא כותב בדרך כלל גם ' + after.map(range).join(' וגם ') + '.</p>' : '');
+      o = '<section class="page running' + (l.on ? ' rest' : '') + '"><b class="t">' + who() + ' ' + (l.on ? 'בהפסקה' + (l.until && !l.wait ? ' עד ' + clock(l.until) : '') : r.train ? 'באימון עכשיו' : 'כותב עכשיו') + '</b>' + (l.end && !l.on ? '<p class="until">עד ' + clock(l.end) + '</p>' : '') + glass(l) + sessLine() + (l.on ? '<p>אחר כך הוא ממשיך לכתוב.</p>' : l.end ? '' : '<p>התחיל ב-' + clock(r.at) + (r.aim ? '' : ', ועוד לא קבע מתי לסיים') + '.</p>') + (after.length ? '<p class="note">אחר כך הוא כותב בדרך כלל גם ' + after.map(range).join(' וגם ') + '.</p>' : '');
       if (can && !l.on) o += r.end ? '<div class="two"><button class="btn" data-a="more" data-v="-30">חצי שעה קודם</button><button class="btn" data-a="more" data-v="-15">רבע שעה קודם</button><button class="btn" data-a="more" data-v="15">עוד רבע שעה</button><button class="btn" data-a="timer">שעה אחרת</button></div>' : '<button class="btn" data-a="timer">לקבוע מתי הוא מסיים</button>';
       return o + '</section>';
     }
@@ -381,7 +410,7 @@
     o += '<p class="note" style="margin-top:18px">' + syncText() + '</p>' + (S.widget || !p.now ? '' : '<button class="btn" data-a="pin">להוסיף למסך הבית מתי הוא מסיים</button>');
     if (p.now && !S.web) o += watchRow(); if (p.today && !S.web) o += hintRow();
     if (S.app) o += '<a class="btn" style="text-align:center;text-decoration:none" href="' + esc(S.app) + '">יש לי את האפליקציה. לפתוח בה</a>';
-    return o + fontSeg() + near2() + '<button class="btn" data-a="leave">לנתק את המכשיר הזה</button>';
+    return o + fontSeg() + nightSeg() + near2() + '<button class="btn" data-a="leave">לנתק את המכשיר הזה</button>';
   }
   /* דף הצפייה בדפדפן (site/web.js), עד שמגיעים נתונים */
   function webWait() {
@@ -399,6 +428,7 @@
     return '<section class="page"><b class="t">הודעות</b>' + (a.length ? a.slice(0, 2).map(oneMsg).join('') : '<p class="note">' + (S.member ? 'אפשר לכתוב לסופר. זה קופץ אצלו בטאבלט ובטלפון.' : 'מה שכותבים כאן מגיע לטאבלט ולמכשירים שמותר להם לכתוב לך.') + '</p>') + '<button class="btn" data-a="say">לכתוב הודעה</button>' + (a.length > 2 ? '<button class="btn plain" data-a="msgs">כל ההודעות מהיממה האחרונה</button>' : '') + '</section>';
   }
   function watchRow() { return '<div class="list" style="margin-top:14px">' + sw('watch', 'הטיימר מתחיל כאן לבד', 'ברגע שהוא מתחיל לכתוב, הטיימר רץ למעלה בהתראות ובאייקון שעל מסך הבית') + '</div>' + (S.watch && !S.canNotify ? '<button class="btn main" data-a="perm">לאשר התראות, כדי שזה יעבוד</button>' : ''); }
+  function nightSeg() { var m = keep('night'); return '<h2>תצוגת לילה</h2><div class="seg in" role="group" aria-label="תצוגת לילה">' + [['', 'כבויה'], ['eve', 'בערב'], ['on', 'תמיד']].map(function (x) { return '<button data-a="night" data-v="' + x[0] + '" aria-pressed="' + (m === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="note">רקע כהה שלא מסנוור. "בערב" הוא מ-20:00 עד 6:00.</p>'; }
   function fontSeg() { return '<h2>גודל הכתב</h2><div class="seg in" role="group" aria-label="גודל הכתב">' + [[88, 'קטן'], [100, 'רגיל'], [116, 'גדול'], [134, 'ענק']].map(function (x) { return '<button data-a="font" data-v="' + x[0] + '" aria-pressed="' + (S.font === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
   function timeCard() {
     if (S.viewer && !K.showTime) return '';
@@ -425,6 +455,7 @@
       '<p>' + units(w, s.units) + ' מתוך ' + p.total + '. נשארו <b>' + amount(w, s.left) + '</b>.</p>' + (s.left ? unitSeg() : '');
     if (s.days && s.left) o += '<div class="calc"><div><b>' + s.need + '</b><span>שורות ביום רגיל כדי להספיק</span></div><div><b>' + (s.pace ? one(s.pace) : '–') + '</b><span>הקצב שלך ביום</span></div></div>';
     o += '<p class="state">' + icon(good ? 'up' : s.state === 'new' ? 'tip' : 'down') + '<span>' + msg + '</span></p>';
+    if (s.early && s.early !== s.late) o += '<p class="note">זו הערכה. לפי כמה שהימים שלך משתנים, הסיום צפוי בין ' + long(s.early) + ' ל-' + long(s.late) + '.</p>';
     if (full) o += (now() > p.from ? planChart(q) : '') + '<p class="note">נשארו ' + s.days + ' ימי כתיבה, בלי שבתות, ימים טובים וחול המועד.' + (s.fixed ? ' מה שתכננת לשישי, למוצאי שבת ולבין הזמנים כבר ירד מהחשבון.' : '') + '</p>' + (S.viewer ? '' : '<button class="btn" data-a="plan">לשנות את התאריך או את הכמות</button>');
     else o += '<button class="btn" data-a="tab" data-v="compare">לראות את הדרך לסיום</button>';
     return o + '</section>';
@@ -576,7 +607,7 @@
   }
 
   /* ---- הגדרות ---- */
-  function sw(k, title, note, on) { return '<button type="button" class="sw" role="switch" aria-checked="' + !!(on === undefined ? S[k] : on) + '" data-a="sw" data-v="' + k + '"><span><b>' + title + '</b><small>' + note + '</small></span><i></i></button>'; }
+  function sw(k, title, note, on) { if (k === 'focus' && S.light) return ''; /* בגרסה הקלה אין אישור לכסות את המסך */ return '<button type="button" class="sw" role="switch" aria-checked="' + !!(on === undefined ? S[k] : on) + '" data-a="sw" data-v="' + k + '"><span><b>' + title + '</b><small>' + note + '</small></span><i></i></button>'; }
   function code4(c) { return c.replace(/(.{4})(?=.)/g, '$1-'); }
   function codeText() { return code4(S.code); }
   function what(p) { return PERM.filter(function (x) { return p[x[0]]; }).map(function (x) { return x[1]; }).join(', ') || 'לא רואה כלום'; }
@@ -628,7 +659,8 @@
   function permits() { return (S.quiet && !S.canQuiet ? '<button class="btn main" data-a="okquiet">לאשר לאפליקציה להשתיק</button>' : '') + (S.focus && !S.canFocus ? '<button class="btn main" data-a="okfocus">לאשר את מסך הריכוז</button>' : ''); }
   /* ---- כלי כתיבה: מה נשאר, מה נגמר ומה עושים לפני שמתחילים ---- */
   function toolState(x) { return G2.state(x, K, S.entries, S.time, Date.now()); }
-  function dueNow() { return S.viewer ? [] : G2.due(K, S.entries, S.time, Date.now()); }
+  var ahead = 0; // לפני שמתחילים: כמה זמן הוא כותב בדרך כלל, כדי שמים לדיו לא ייגמרו באמצע
+  function dueNow() { return S.viewer ? [] : G2.due(K, S.entries, S.time, Date.now(), starting ? ahead : 0); }
   function dueRows(a, from) {
     return a.map(function (y) { return '<div class="due"><span class="badge">' + icon(y.k === 'stock' ? 'cart' : 'ink') + '</span><span class="g"><b>' + esc(y.name) + '</b><small>' + y.text + '</small></span>' + (y.k === 'care' ? '<button class="chip add" data-a="tooldone" data-v="' + y.id + from + '">עשיתי</button>' : '<button class="chip add" data-a="toolbuy" data-v="' + y.id + from + '">קניתי</button>') + '</div>' + (y.k === 'stock' ? '<button class="link" data-a="toolwait" data-v="' + y.id + from + '">כבר הזמנתי</button><button class="link" data-a="order" data-v="' + y.id + from + '">להזמין מהמוכר</button>' : ''); }).join('');
   }
@@ -639,7 +671,15 @@
   }
   /* לפני שהשעון מתחיל. go: מה עושים כשמוכנים */
   var starting = null;
-  function before(go) { if (live() || !dueNow().length) { starting = null; return go(); } starting = go; gate(); }
+  /* העמוד ייגמר באמצע: עוברים לבא ומשלימים בזמן אחר. החשבון ב-Tools.turn */
+  var turning = null;
+  function turnRows(b) { return b.map(function (x, i) { return '<button class="btn' + (i ? '' : ' main') + '" data-a="turn" data-v="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join(''); }
+  function turnWork() { var r = live(); return r && C.work(K, r.work) || cur(); }
+  function askTurn(go, ms) {
+    if (S.viewer || live()) return false; var w = cur(), x = G2.turn(K, S.entries, w, { per: C.speed(S.entries, S.time, w, now()) * 6e4, ahead: ms || G2.usual(S.time, Date.now()), sure: !!ms, now: Date.now() }); if (!x) return false;
+    sheet('<h2>' + esc(x.t) + '</h2><p class="note">' + esc(x.p) + '</p>' + turnRows(x.b) + '<button class="btn plain" data-a="close">ביטול</button>'); turning = go; return true;
+  }
+  function before(go, ms, fixed) { if (!fixed && askTurn(go, ms)) return; ahead = ms || G2.usual(S.time, Date.now()); starting = go; if (live() || !dueNow().length) { starting = null; return go(); } gate(); }
   function gate() {
     var a = dueNow(), care = a.filter(function (y) { return y.k === 'care'; }).length; if (!a.length) return A.toolgo();
     sheet('<h2>רגע לפני שמתחילים</h2><p class="note">השעון עוד לא רץ.</p>' + dueRows(a, '|gate') + '<button class="btn main" data-a="toolgo" data-v="' + (care ? 'all' : '') + '">' + (care ? care > 1 ? 'עשיתי הכול, להתחיל לכתוב' : 'עשיתי, להתחיל לכתוב' : 'להתחיל לכתוב') + '</button>' + (care ? '<button class="btn" data-a="toolgo" data-v="">להתחיל בלי, ולהזכיר בפעם הבאה</button>' : '') + '<button class="btn plain" data-a="close">ביטול</button>');
@@ -647,12 +687,12 @@
   /* ---- השעות הטובות: האלגוריתם שב-web/brain.js. הלימוד רץ אחרי שהמסך כבר מוצג, ורק כשיש חדש ---- */
   var Q = window.Asks, Z = window.Brain, BR = null, brKey = '', brWait = 0, brVer = 0, brAt = 0, wr = null, wrSay = '';
   var CITY = [['32.7497|35.0986', 'רכסים'], ['32.7940|34.9896', 'חיפה'], ['31.7683|35.2137', 'ירושלים'], ['32.0840|34.8350', 'בני ברק'], ['31.7100|34.9900', 'בית שמש'], ['31.9310|35.0420', 'מודיעין עילית'], ['31.6960|35.1220', 'ביתר עילית'], ['32.4700|34.9700', 'חריש'], ['31.8040|34.6550', 'אשדוד'], ['32.0950|34.9560', 'אלעד'], ['32.0840|34.8878', 'פתח תקווה'], ['32.3215|34.8532', 'נתניה'], ['32.9646|35.4960', 'צפת'], ['32.7922|35.5312', 'טבריה'], ['31.2520|34.7915', 'באר שבע'], ['31.4230|34.5950', 'נתיבות'], ['31.5240|34.5960', 'שדרות'], ['31.6100|34.7640', 'קריית גת'], ['32.6100|35.2890', 'עפולה']];
-  var FN = { hour: 'השעה ביום', into: 'כמה זמן ברצף', done: 'כמה כתבת כבר באותו יום', sleep: 'כמה ישנת', deep: 'שינה עמוקה', heat: 'חום בחוץ', damp: 'לחות', cloud: 'עננים', ink: 'טריות הדיו בטפטפת', open: 'מתי נפתח הדיו', pulse: 'דופק', stress: 'עומס', steps: 'הליכה ביום הקודם', day: 'היום בשבוע' };
+  var FN = { hour: 'השעה ביום', into: 'כמה זמן ברצף', done: 'כמה כתבת כבר באותו יום', sleep: 'כמה ישנת', deep: 'שינה עמוקה', heat: 'חום בחוץ', damp: 'לחות', cloud: 'עננים', ink: 'טריות הדיו בטפטפת', open: 'מתי נפתח הדיו', pulse: 'דופק', stress: 'עומס', steps: 'הליכה ביום הקודם', day: 'היום בשבוע', ang: 'זווית היד', py: 'מיקום הקלף', skew: 'הקלף ישר או עקום', lt: 'כמה אור יש', sh: 'מאיפה בא האור', ik: 'כהות הדיו', hs: 'מרחק היד מהקלף' };
   function mineOnly() { return !S.viewer && !S.member && !!N.body; }
   function think() {
     if (!mineOnly() || !S.ready) return; var e = S.entries[S.entries.length - 1], t = S.time[S.time.length - 1], key = [now(), new Date().getHours(), S.entries.length, S.time.length, e && e.at, e && e.lines, t && t.at, JSON.stringify(K.care), JSON.stringify(K.works.map(function (w) { return w.id; })), K.cur, brVer, S.askAt].join();
     if (key === brKey || brWait || live() && BR && Date.now() - brAt < 9e5) return;
-    brWait = setTimeout(function () { brWait = 0; brKey = key; brAt = Date.now(); BR = Z.learn(S.entries, S.time, K, JSON.parse(N.body()), Date.now()); tipSave(); queue(); if ($('sheet').hidden) render(); }, BR ? 50 : 500);
+    brWait = setTimeout(function () { brWait = 0; brKey = key; brAt = Date.now(); BR = Z.learn(S.entries, S.time, K, JSON.parse(N.body()), Date.now()); tipSave(); queue(); wishSave(); if ($('sheet').hidden) render(); }, BR ? 50 : 500);
   }
   /* הזמן להפסקה עובר להגדרות המשותפות, כדי שגם הטאבלט יזכיר. רק מספר הדקות, בלי נתוני הגוף */
   function tipSave() {
@@ -673,6 +713,35 @@
   /* ---- השאלות: האלגוריתם מחליט לבד מה לבדוק (web/asks.js). כרטיס אחד בכל פעם ---- */
   function mindSave(f) { var B = JSON.parse(N.body()), m = B._mind || {}; f(m); N.mind(JSON.stringify(m)); if (BR) BR.B._mind = m; queue(); }
   function lastEnd() { var t = S.time[S.time.length - 1]; return t && t.day === now() ? t.at : 0; }
+  /* מה שחסר לאלגוריתם נשמר בטלפון ובגיבוי, ולפיו יודעים מה להוסיף בגרסה הבאה. first: מתי זה חסר לראשונה */
+  function wishSave() {
+    if (!BR || !N.wish || !BR.wish) return; var was = BR.B._wish || {}, old = {}, l; (was.list || []).forEach(function (x) { old[x.id] = x.first; }); l = BR.wish.map(function (x) { return Object.assign({}, x, { first: old[x.id] || now() }); });
+    if (was.at === now() && JSON.stringify(was.list) === JSON.stringify(l)) return; BR.B._wish = { at: now(), ver: S.ver, rows: BR.cam.rows, days: BR.days, test: BR.test || null, list: l }; N.wish(JSON.stringify(BR.B._wish));
+  }
+  /* מה המצלמה לימדה */
+  var HN = { dip: 'טבילות בשורה', dl: 'כמה זמן לוקחת כל טבילה', stop: 'עצירות ארוכות', mx: 'ההפסקה הכי ארוכה בשורה', bk: 'חזרות אחורה בתוך השורה', sx: 'תנועות יד הלוך ושוב', sy: 'תנועות יד למעלה ולמטה', st: 'רגעים שהיד עומדת במקום', cv: 'טבילות בקצב לא אחיד', h2: 'החצי השני של השורה מול הראשון', gp: 'הזמן עד השורה הבאה', mv: 'הזזות של הקלף', fx: 'תיקונים בשורות קודמות', as: 'כמה זווית היד משתנה בשורה', th: 'כמות הדיו בשורה', en: 'עד איפה השורה מגיעה' }, UNIT = { dl: ' שנ׳', mx: ' שנ׳', gp: ' שנ׳', sx: ' בדקה', sy: ' בדקה', as: '°' };
+  function habit(r) {
+    var u = UNIT[r.id] || '', v = function (x) { return '<bdi>' + (r.id === 'th' || r.id === 'en' ? Math.round(x * 100) + '%' : Math.round(x * 10) / 10) + '</bdi>' + u; }; if (r.say === 'few') return 'עוד אוסף נתונים' + (r.days ? ': ' + dayN(r.days) + ' עד עכשיו' : ''); if (r.a === r.b) return 'כמעט תמיד ' + v(r.mid);
+    return 'בדרך כלל ' + v(r.mid) + '. ' + (r.say === 'none' ? 'לא רואים קשר ברור למהירות' : 'שורה עם ' + v(r.b) + ' ' + (r.pct < 0 ? 'איטית' : 'מהירה') + ' ב-' + Math.abs(r.pct) + '% משורה עם ' + v(r.a));
+  }
+  function camSet() {
+    if (!BR || !BR.cam) return ''; var o = '<h2>מה המצלמה לומדת</h2>', l = (BR.habits || []).slice().sort(function (a, b) { var k = { sure: 0, maybe: 1, none: 2, few: 3 }; return k[a.say] - k[b.say] || Math.abs(b.pct || 0) - Math.abs(a.pct || 0); });
+    if (!BR.cam.rows) return o + '<p class="note">כשהמצלמה שמעל הקלף עובדת, נמדדים בכל שורה גם זווית היד, מיקום הקלף, האור, הדיו, הטבילות, החזרות והעצירות. הנתונים עוברים מהטאבלט לטלפון כששניהם קרובים.</p>';
+    return o + '<p class="note">נמדדו ' + lines(BR.cam.rows) + ' ב-' + dayN(BR.cam.days) + '. זווית היד, הקלף, האור והדיו נמצאים ברשימה "מה משפיע עליך". כאן מה שהיד עושה בשורות מהירות ובשורות איטיות, בהשוואה בתוך אותו יום.</p><div class="list facts">' + l.map(function (r) { return '<div class="item ' + r.say + '"><span class="g"><b>' + HN[r.id] + '</b><small class="wrap">' + habit(r) + '</small></span><em>' + { sure: 'ברור', maybe: 'מסתמן', none: 'אין', few: 'לומד' }[r.say] + '</em></div>'; }).join('') + '</div>';
+  }
+  /* מה חסר לו. do: דבר שאפשר לעשות כבר עכשיו. בלי do: מחכה לגרסה הבאה */
+  function wishText(x) {
+    switch (x.id) {
+      case 'rows': return ['הזמן של כל שורה', 'כותבים עם הטאבלט, ואז נמדדת כל שורה בנפרד', 1]; case 'sleep': return ['שינה ודופק', 'מחברים שעון חכם, כאן למטה', 1]; case 'wx': return ['מזג האוויר', 'בוחרים עיר, כאן למטה', 1]; case 'ink': return ['מתי הוחלף הדיו', 'מוסיפים תזכורת דיו בכלי הכתיבה, ומסמנים כשמחליפים', 1];
+      case 'cam': return ['עוד ימים עם המצלמה', (x.n ? 'יש ' + dayN(x.n) + '. ' : '') + 'צריך לפחות עשרה ימים כדי לדעת מה משפיע', 1]; case 'ang': return ['זווית היד', 'ב-' + x.n + '% מהשורות הזרוע לא נראית. בכיוון המצלמה משאירים יותר מקום מתחת לשורה', 1]; case 'hand': return ['היד לא נראית ברור', 'ב-' + x.n + '% מהשורות היא כמעט בצבע של הקלף. תאורה מהצד או שרוול כהה עוזרים', 1];
+      case 'hidden': return ['שורות שהמצלמה ראתה רק חלק מהן', x.n + '% מהשורות. בודקים שהטלפון לא נכבה ולא זז', 1]; case 'slow': return ['יותר תמונות בשנייה', 'טלפון המצלמה איטי. סוגרים בו אפליקציות אחרות', 1]; case 'same_ang': return ['זוויות יד שונות', 'הזווית כמעט לא משתנה, ולכן אי אפשר לדעת אם אחרת עדיפה. אפשר לנסות יום אחד לשבת קצת אחרת', 1]; case 'same_py': return ['מיקום אחר של הקלף', 'הקלף תמיד באותו גובה. אפשר לנסות יום אחד להעלות או להוריד אותו', 1]; case 'same_lt': return ['תאורה אחרת', 'האור כמעט תמיד אותו דבר. אפשר לנסות יום אחד מנורה חזקה יותר', 1];
+      case 'days': return ['הסבר לימים חריגים', (x.n >= 4 ? 'יש הבדל של כ-' + x.n + '% בין ימים בלי סיבה ידועה' : 'יש ימים בלי סיבה ידועה') + (x.days && x.days.length ? ', למשל ' + name(x.days[0][0]) + ' (' + Math.abs(x.days[0][1]) + '% ' + (x.days[0][1] > 0 ? 'מהר' : 'לאט') + ' יותר)' : '')]; case 'letters': return ['אילו אותיות יש בכל שורה', 'שורות באותו יום שונות זו מזו בכ-' + x.n + '%. ייתכן שזה הנוסח עצמו: תגים, אותיות רחבות ושמות']; case 'nib': return ['מצב הקולמוס', 'מתי חותכים אותו, וכמה הקו מתעבה מאז']; case 'fast': return ['התנועה של כל קו באות', 'המצלמה רואה כ-3 תמונות בשנייה, וקו נכתב מהר יותר'];
+    } return null;
+  }
+  function wishSet() {
+    var l = (BR && BR.wish || []).map(wishText).filter(Boolean), item = function (x) { return '<div class="item"><span class="g"><b>' + x[0] + '</b><small class="wrap">' + x[1] + '</small></span></div>'; }, a = l.filter(function (x) { return x[2]; }), b = l.filter(function (x) { return !x[2]; }); if (!l.length) return '';
+    return '<h2>מה עוד יכול לעזור לי</h2>' + (a.length ? '<h3 class="gap">אפשר כבר עכשיו</h3><div class="list">' + a.map(item).join('') + '</div>' : '') + (b.length ? '<h3 class="gap">לגרסה הבאה</h3><div class="list">' + b.map(item).join('') + '</div>' : '') + '<p class="note">הרשימה והמדידות נשמרות בטלפון, וגם בקובץ הגיבוי. לפני העדכון הבא שומרים גיבוי ושולחים אותו למי שמעדכן את האפליקציה. שים לב: בקובץ יש גם את השורות, השינה והכסף שלך.</p><button class="btn" data-a="backup">לשמור קובץ לעדכון הבא</button>';
+  }
   /* השאלות הבאות נשמרות גם לטלפון, כדי שישאל בהתראה כשהכתיבה מסתיימת והאפליקציה סגורה */
   function queue() {
     if (!BR || !N.mind) return; var m = BR.B._mind || {}, a = m.off ? [] : Q.next(BR, { any: true }).filter(function (y) { return !y.x.from; }), l = a.slice(0, 7).map(function (y) { return { id: y.x.id, q: y.x.q, o: y.x.o, y: y.why }; });
@@ -723,6 +792,13 @@
       case 'pulse': return 'כשהדופק סביב ' + b + ' אתה כותב ' + how + ' מאשר סביב ' + a;
       case 'stress': return 'כשהעומס בשעון גבוה אתה כותב ' + how;
       case 'steps': return 'אחרי יום עם הרבה הליכה אתה כותב ' + how;
+      case 'ang': return 'כשהזרוע ב-' + Math.round(b) + ' מעלות לשורה אתה כותב ' + how + ' מאשר ב-' + Math.round(a) + ' (90 זה ישר מלמטה)';
+      case 'py': return 'כשהשורה נמוכה יותר על השולחן, קרוב אליך, אתה כותב ' + how;
+      case 'skew': return 'כשהקלף מסובב לצד אחד אתה כותב ' + how + ' מאשר לצד השני';
+      case 'lt': return 'כשיש יותר אור על הקלף אתה כותב ' + how;
+      case 'sh': return 'כשהאור בא יותר מימין אתה כותב ' + how + ' מאשר משמאל';
+      case 'ik': return 'כשהדיו כהה יותר אתה כותב ' + how;
+      case 'hs': return 'כשהיד מכסה יותר מהקלף אתה כותב ' + how;
       case 'day': return 'ביום ' + DAYS[b] + ' אתה כותב ' + how + ' מאשר ביום ' + DAYS[a];
     }
   }
@@ -745,7 +821,7 @@
       o += '<h2>מה משפיע עליך</h2><div class="list facts">' + R.list.filter(function (r) { return r.say !== 'few'; }).concat(R.list.filter(function (r) { return r.say === 'few'; })).map(function (r) { return '<div class="item ' + r.say + '"><span class="g"><b>' + factName(r) + '</b><small class="wrap">' + factor(r) + '</small></span><em>' + { sure: 'ברור', maybe: 'מסתמן', none: 'אין', few: 'לומד' }[r.say] + '</em></div>'; }).join('') + '</div><p class="note">אלה קשרים שנמצאו בכתיבה שלך, ולא הוכחה לסיבה. המדידה היא של המהירות בלבד: את יופי הכתב האלגוריתם לא רואה.</p>';
       o += '<h2>כמה אפשר לסמוך על זה</h2><p class="note">למד מ-' + R.days + ' ימי כתיבה. ' + (R.test ? 'בבדיקה על ' + dayN(R.test.days) + ' שהוא לא ראה, הניחוש שלו טעה בממוצע ב-' + R.test.err + '%. ניחוש לפי הממוצע בלבד טעה ב-' + R.test.plain + '%.' + (R.test.err > R.test.plain * .98 ? ' כרגע הוא עוד לא מדייק יותר מהממוצע, ולכן כדאי לקחת את ההמלצות בעירבון מוגבל.' : '') : 'אחרי 14 ימים הוא יבדוק את עצמו ויראה כאן כמה הוא מדייק.') + '</p>';
     } else o += '<h2>השעות הטובות שלי</h2><p class="note">' + learnText() + ' מפעילים את שעון הכתיבה באפליקציה או את הטאבלט, וממשיכים כרגיל. מה שמחברים כאן כבר מתחיל להיאסף.</p>';
-    return o + askSet() + '<h2>השעון החכם</h2>' + wristBox() + '<h2>מזג האוויר</h2><p class="note">' + (w ? 'לפי ' + esc(w) + (S.wxAt ? ', עודכן ' + clock(S.wxAt) : ', עוד לא התקבל') + '.' : 'בוחרים עיר, והחום, הלחות והעננים נכנסים לחישוב. לא בודקים איפה אתה.') + '</p><button class="btn" data-a="city">' + (w ? 'להחליף עיר' : 'לבחור עיר') + '</button><h2>איפה המידע נשמר</h2><p class="note">השינה, הדופק, הצעדים והתשובות שלך נשמרים רק בטלפון הזה, ובקובץ הגיבוי שאתה שומר. הם לא עולים לענן, ולא עוברים למכשירים שצופים.</p>';
+    return o + camSet() + wishSet() + askSet() + '<h2>השעון החכם</h2>' + wristBox() + '<h2>מזג האוויר</h2><p class="note">' + (w ? 'לפי ' + esc(w) + (S.wxAt ? ', עודכן ' + clock(S.wxAt) : ', עוד לא התקבל') + '.' : 'בוחרים עיר, והחום, הלחות והעננים נכנסים לחישוב. לא בודקים איפה אתה.') + '</p><button class="btn" data-a="city">' + (w ? 'להחליף עיר' : 'לבחור עיר') + '</button><h2>איפה המידע נשמר</h2><p class="note">השינה, הדופק, הצעדים, התשובות שלך ומה שהמצלמה מדדה נשמרים רק בטלפון הזה, ובקובץ הגיבוי שאתה שומר. הם לא עולים לענן, ולא עוברים למכשירים שצופים. המצלמה שומרת מספרים בלבד, בלי תמונות.</p>';
   }
   function wristList() { if (!wr) return; var l = wr.list.slice().sort(function (a, b) { return b.ok - a.ok; }); sheet('<h2>איזה מהם השעון שלך?</h2><p class="note">' + (wr.on ? 'מחפש… השעון צריך להיות קרוב לטלפון.' : l.length ? '' : 'לא נמצא שעון. מקרבים אותו, בודקים שהוא לא מחובר לטלפון אחר, ומחפשים שוב.') + '</p>' + (l.length ? '<div class="list">' + l.map(function (x) { return row2('wristpick', esc(x.a), esc(x.n) || 'שעון בלי שם', x.ok ? 'שעון Da Fit' : 'לא בטוח שזה שעון'); }).join('') + '</div>' : '') + (wr.on ? '' : '<button class="btn main" data-a="wristfind">לחפש שוב</button>') + '<button class="btn plain" data-a="wriststop">ביטול</button>'); }
 
@@ -834,21 +910,24 @@
       if (S.brief || S.recap || S.week) g.alerts += '<h2>שעות הסיכומים</h2><div class="list">' + (S.brief ? row2('brieftime', '', 'סיכום הבוקר', S.briefTime) : '') + (S.recap ? row2('recaptime', '', 'סיכום היום', S.recapTime) : '') + (S.week ? row2('weektime', '', 'סיכום השבוע', 'מוצאי שבת, ' + S.weekTime) : '') + '</div>';
       g.alerts += '<h2>צליל לכל התראה</h2><div class="list">' + ALERTS.map(function (x) { return row2('alert', x[0], x[1], toneName((S.tones || {})[x[0]])); }).join('') + '</div><h2>בדיקת ההתראות</h2>' + (S.canNotify ? '<button class="btn" data-a="test">להקפיץ התראה עכשיו</button>' : '<button class="btn main" data-a="perm">לאשר התראות</button>') + (S.battery ? '' : '<p class="note" style="margin-top:14px">יש טלפונים שעוצרים אפליקציות כדי לחסוך סוללה, ואז ההתראה מאחרת.</p><button class="btn" data-a="battery">לא לעצור את האפליקציה הזו</button>');
     }
-    g.devs = '<h2>המכשירים שרואים</h2>' + group() + (v && K.showTime ? '<h2>כשהסופר כותב</h2>' + watchRow() + hintRow() : '') + (v ? '' : relaySet()) + (S.member ? '' : '<h2>מסך כתיבה לטאבלט</h2><p class="note">ספירה לאחור לכל שורה, מטרונום, והודעות באותיות גדולות. מפעילים רק במכשיר שעומד מולך בזמן הכתיבה.</p><button class="btn" data-a="opendesk">להפוך את המכשיר הזה למסך כתיבה</button>') + '<h2>תפקיד המכשיר</h2><div class="list">' + sw('viewer', 'זה מכשיר לצפייה', 'מראה משפטי פרגון במקום כפתורי הכתיבה') + '</div>';
-    g.look = fontSeg() + (v ? '' : '<h2>המספרים שעל הכפתורים</h2><div class="nums">' + S.amounts.map(function (a, i) { return '<button data-a="amount" data-v="' + i + '" aria-label="שינוי הכפתור ' + a + '">' + a + '</button>'; }).join('') + '</div><p class="note">לוחצים על מספר כדי להחליף אותו.</p>') +
+    g.devs = '<h2>המכשירים שרואים</h2>' + group() + (v && K.showTime ? '<h2>כשהסופר כותב</h2>' + watchRow() + hintRow() : '') + (v ? '' : relaySet()) + (S.member ? '' : '<h2>מסך כתיבה לטאבלט</h2><p class="note">ספירה לאחור לכל שורה, מטרונום, והודעות באותיות גדולות. מפעילים רק במכשיר שעומד מולך בזמן הכתיבה.</p><button class="btn" data-a="opendesk">להפוך את המכשיר הזה למסך כתיבה</button>') + (S.member || !S.canEye ? '' : '<h2>מצלמה מעל הקלף</h2><p class="note">טלפון נוסף שעומד מעל הקלף רואה מתי נגמרה שורה, ומעדכן את טאבלט הכתיבה בבלוטוס. מפעילים בטלפון שיהיה המצלמה.</p><button class="btn" data-a="openeye">להפוך את המכשיר הזה למצלמה</button>') + '<h2>תפקיד המכשיר</h2><div class="list">' + sw('viewer', 'זה מכשיר לצפייה', 'מראה משפטי פרגון במקום כפתורי הכתיבה') + '</div>';
+    g.look = fontSeg() + nightSeg() + (v ? '' : '<h2>המספרים שעל הכפתורים</h2><div class="nums">' + S.amounts.map(function (a, i) { return '<button data-a="amount" data-v="' + i + '" aria-label="שינוי הכפתור ' + a + '">' + a + '</button>'; }).join('') + '</div><p class="note">לוחצים על מספר כדי להחליף אותו.</p>') +
       '<h2>כפתור במסך הבית של הטלפון</h2><p class="note">' + (S.widget ? 'הכפתור נמצא במסך הבית.' : 'אייקון קטן: נגיעה מתחילה ומסיימת, ועוד נגיעה מיד אחרי ההתחלה פותחת את הטיימר.') + '</p>' + (S.widget ? '' : '<button class="btn main" data-a="pin">להוסיף את הכפתור</button>') + (v ? '' : shortcuts());
     if (!S.member) g.safe = '<h2>גיבוי</h2><p class="note">' + (S.backedAt ? 'גיבוי אחרון: ' + name(C.key(new Date(S.backedAt))) + ', ' + clock(S.backedAt) + '.' : 'עוד לא נשמר גיבוי.') + ' כל השורות, הזמנים וההגדרות נשמרים בקובץ אחד. כדאי לשמור אותו ב-Drive או לשלוח למייל, כדי שיישאר גם אם הטלפון יאבד.</p><button class="btn" data-a="backup">לשמור גיבוי לקובץ</button><button class="btn" data-a="restorepick">לשחזר מגיבוי</button>';
-    g.safe = (g.safe || '') + '<h2>עדכון האפליקציה</h2><div id="updbox">' + updBox() + '</div>'; g.devs = pushBox() + g.devs; return g;
+    g.safe = (g.safe || '') + '<h2>עדכון האפליקציה</h2><div class="updbox">' + updBox() + '</div>'; g.devs = pushBox() + g.devs; return g;
   }
   var ALERTS = [['ask', 'כמה שורות כתבת?'], ['begin', 'הגיע הזמן לכתוב'], ['time', 'סוף הפסקה ושינוי שעה'], ['msg', 'הודעה ממכשיר אחר'], ['aim', 'הגעת ליעד'], ['brief', 'סיכום הבוקר'], ['recap', 'סיכום סוף היום'], ['week', 'סיכום השבוע']],
     TONES = [['', 'הצליל הרגיל של הטלפון'], ['bell', 'פעמון'], ['glass', 'זכוכית'], ['wood', 'עץ'], ['flute', 'חליל'], ['alarm', 'חד וחזק'], ['none', 'בלי צליל']];
   function toneName(t) { return (TONES.filter(function (x) { return x[0] === (t || ''); })[0] || TONES[0])[1]; }
+  /* הקלטות של ווטסאפ נמצאות בתיקייה שלו, ובשביל לקרוא אותה צריך אישור אחד */
+  function voiceSet(m) { return m !== 'msgs' && m !== 'all' ? '' : S.voice ? '<p>הקלטות מווטסאפ: מאושר. בטאבלט יופיע "לשמוע".</p>' : '<p><b>לשמוע הקלטות של ווטסאפ בטאבלט:</b> מאשרים פעם אחת. נפתחת התיקייה של ווטסאפ, לוחצים למטה על "שימוש בתיקייה הזו" ואז על "אישור".</p><button class="btn main" data-a="voicedir">לאשר הקלטות ותמונות</button>'; }
   function relaySet() {
     var m = S.relay || ''; if (S.light || !S.wdPaired && !S.btPaired && !m) return ''; var need = (m || S.music) && !S.canPhone;
-    return '<h2>להראות בטאבלט מי מתקשר</h2><p class="note">כמו בשעון חכם: השם של מי שמתקשר וההודעות שהגיעו קופצים בטאבלט הכתיבה. זה עובר רק מקרוב, לא נשמר ולא עולה לאינטרנט.</p><div class="seg in" role="group" aria-label="מה להראות בטאבלט">' + [['', 'כלום'], ['calls', 'שיחות'], ['msgs', 'הודעות'], ['all', 'הכול']].map(function (x) { return '<button data-a="relay" data-v="' + x[0] + '" aria-pressed="' + (m === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><div class="list">' + sw('music', 'נגן המוזיקה בטאבלט', 'הטאבלט מראה מה מתנגן כאן, ואפשר להחליף שיר ולעצור משם') + '</div>' + (need ? '<div class="warn"><b>חסר עוד אישור אחד.</b> במסך שנפתח מוצאים את "מי מתקשר והודעות, בטאבלט הכתיבה" ומפעילים.<button class="btn main" data-a="okphone">לאשר</button><p>אם כתוב שם "הגדרה מוגבלת": פותחים את פרטי האפליקציה, לוחצים על שלוש הנקודות למעלה, בוחרים "אפשר הגדרות מוגבלות", וחוזרים לכאן.</p><button class="btn" data-a="appinfo">לפרטי האפליקציה</button></div>' : m ? '<div class="' + (S.relayWhy === 'sleep' ? 'warn' : 'page') + '"><p>' + (S.relayWhy === 'sleep' ? 'הטלפון עוד לא התחיל להעביר התראות. מכבים את האישור, מדליקים אותו שוב, וחוזרים לכאן.' : S.asked ? 'הטאבלט מחובר, והכול פועל.' : 'הטאבלט לא שאל בדקה האחרונה. פותחים בו את מסך הכתיבה, ובודקים שגם בו מותקנת גרסה ' + S.ver + '.') + '</p>' + (S.relayWhy === 'sleep' ? '<button class="btn main" data-a="okphone">לפתוח את האישור</button>' : '') + (m !== 'msgs' ? S.canAnswer ? '<p>אפשר לענות ולנתק מהטאבלט. מדברים דרך הטלפון, או דרך רמקול בלוטוס שמחובר אליו.</p>' : '<p><b>לענות לשיחות מהטאבלט:</b> צריך לאשר פעם אחת.</p><button class="btn main" data-a="okanswer">לאשר לענות מהטאבלט</button>' : '') + '<button class="btn" data-a="relaytest">לשלוח הודעת ניסיון לטאבלט</button></div>' : '');
+    return '<h2>להראות בטאבלט מי מתקשר</h2><p class="note">כמו בשעון חכם: השם של מי שמתקשר וההודעות שהגיעו קופצים בטאבלט הכתיבה. זה עובר רק מקרוב, לא נשמר ולא עולה לאינטרנט.</p><div class="seg in" role="group" aria-label="מה להראות בטאבלט">' + [['', 'כלום'], ['calls', 'שיחות'], ['msgs', 'הודעות'], ['all', 'הכול']].map(function (x) { return '<button data-a="relay" data-v="' + x[0] + '" aria-pressed="' + (m === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><div class="list">' + sw('music', 'נגן המוזיקה בטאבלט', 'הטאבלט מראה מה מתנגן כאן, ואפשר להחליף שיר ולעצור משם') + '</div>' + (need ? '<div class="warn"><b>חסר עוד אישור אחד.</b> במסך שנפתח מוצאים את "מי מתקשר והודעות, בטאבלט הכתיבה" ומפעילים.<button class="btn main" data-a="okphone">לאשר</button><p>אם כתוב שם "הגדרה מוגבלת": פותחים את פרטי האפליקציה, לוחצים על שלוש הנקודות למעלה, בוחרים "אפשר הגדרות מוגבלות", וחוזרים לכאן.</p><button class="btn" data-a="appinfo">לפרטי האפליקציה</button></div>' : m ? '<div class="' + (S.relayWhy === 'sleep' ? 'warn' : 'page') + '"><p>' + (S.relayWhy === 'sleep' ? 'הטלפון עוד לא התחיל להעביר התראות. מכבים את האישור, מדליקים אותו שוב, וחוזרים לכאן.' : S.asked ? 'הטאבלט מחובר, והכול פועל.' : 'הטאבלט לא שאל בדקה האחרונה. פותחים בו את מסך הכתיבה, ובודקים שגם בו מותקנת גרסה ' + S.ver + '.') + '</p>' + (S.relayWhy === 'sleep' ? '<button class="btn main" data-a="okphone">לפתוח את האישור</button>' : '') + (m !== 'msgs' ? S.canAnswer ? '<p>אפשר לענות ולנתק מהטאבלט. מדברים דרך הטלפון, או דרך רמקול בלוטוס שמחובר אליו.</p>' + (S.canShow ? '' : '<p><b>לענות גם לשיחות ווטסאפ:</b> צריך לאשר "הצגה מעל אפליקציות אחרות".</p><button class="btn main" data-a="okshow">לאשר שיחות ווטסאפ</button>') : '<p><b>לענות לשיחות מהטאבלט:</b> צריך לאשר פעם אחת.</p><button class="btn main" data-a="okanswer">לאשר לענות מהטאבלט</button>' : '') + voiceSet(m) + '<button class="btn" data-a="relaytest">לשלוח הודעת ניסיון לטאבלט</button></div>' : '');
   }
   /* ---- עדכון האפליקציה ---- */
   var upd = '', UPD = { allowpush: 'הגיע עדכון. מאשרים לאפליקציה להתקין עדכונים, והוא ימשיך לבד.', saved: 'העדכון נשמר בהורדות. פותחים שם את הקובץ "מעקב-שורות-גרסה" ומתקינים.', old: 'במכשיר הזה מעדכנים את הגרסה הקלה רק מהקישור.', flavor: 'בטלפון השני מותקנת הגרסה הקלה. מחברים אותו לרגע לאינטרנט, ולוחצים שם שוב על "לדחוף עדכון".', same: 'זו הגרסה החדשה ביותר.', offline: 'אין כרגע חיבור לאינטרנט.', none: 'עוד לא פורסם עדכון באינטרנט.', near: 'הטלפון השני לא קרוב, או שהאפליקציה שלו סגורה.', bad: 'הקובץ לא עבר את הבדיקה, ולכן לא הותקן.', allow: 'מאשרים לאפליקציה להתקין עדכונים, חוזרים לכאן ולוחצים שוב.', ready: 'הקובץ מוכן. מאשרים את ההתקנה בחלון שנפתח.', fail: 'העדכון לא הצליח. אפשר לנסות שוב.', page: 'מורידים את הגרסה הקלה מהדף שנפתח, ומתקינים מעל הקיימת.' };
+  function updDraw() { var a = document.querySelectorAll('.updbox'); [].forEach.call(a, function (b) { b.innerHTML = updBox(); }); return a.length; }
   function updBox() {
     var near = S.hostApp > S.ver, net = S.upd && S.upd.code > S.ver;
     return '<p class="note">' + (upd || 'מותקנת כאן גרסה ' + S.ver + '.' + (near ? ' במכשיר השני יש גרסה ' + S.hostApp + '.' : net ? ' יש גרסה חדשה, ' + S.upd.code + '.' : '')) + '</p>' + (net ? '<button class="btn main" data-a="update" data-v="net">לעדכן מהאינטרנט</button>' : '') + (near ? '<button class="btn main" data-a="update" data-v="near">לעדכן מהמכשיר השני, בלי אינטרנט</button>' : '') + (net ? '' : '<button class="btn" data-a="update" data-v="check">לבדוק אם יש עדכון</button>') + (S.light ? '' : '<button class="btn" data-a="updpick">לעדכן מקובץ שכבר בטלפון</button>');
@@ -865,7 +944,7 @@
     return '<div class="welcome"><h1>כמה שורות כתבת היום?</h1><p style="margin-top:8px">האפליקציה שואלת אותך כמה פעמים ביום, אתה לוחץ על מספר, והסך היומי מצטבר לבד.</p><h2>מה המכשיר הזה?</h2>' +
       '<button class="pick" data-a="start" data-v="1"><b>הטלפון שלידי בזמן הכתיבה</b><span>כאן יקפצו ההתראות עם הכפתורים</span></button>' +
       '<button class="pick" data-a="start" data-v="0"><b>מכשיר לצפייה</b><span>בלי התראות. מחברים אותו עם הקוד מהטלפון הראשון</span></button>' +
-      '<button class="pick" data-a="opendesk"><b>טאבלט שעומד מול הסופר</b><span>מסך כתיבה גדול: ספירה לכל שורה, מטרונום והודעות</span></button><button class="btn plain" data-a="restorepick">טלפון חדש? לשחזר מגיבוי</button></div>';
+      '<button class="pick" data-a="opendesk"><b>טאבלט שעומד מול הסופר</b><span>מסך כתיבה גדול: ספירה לכל שורה, מטרונום והודעות</span></button>' + (S.canEye ? '<button class="pick" data-a="openeye"><b>מצלמה מעל הקלף</b><span>טלפון שרואה מתי נגמרה שורה, ומעדכן את הטאבלט</span></button>' : '') + '<button class="btn plain" data-a="restorepick">טלפון חדש? לשחזר מגיבוי</button></div>';
   }
   function put(id, h) { if (drawn[id] !== h) { drawn[id] = h; $(id).innerHTML = h; } }
   /* מחליף רק את הכרטיסים שהשתנו, כדי שהגלילה והלחיצות לא ייתקעו באמצע */
@@ -878,20 +957,26 @@
     else { for (i = old.length - z - 1; i >= a; i--) box.removeChild(box.children[i]); end = box.children[a] || null; for (i = a; i < src.length - z; i++) box.insertBefore(kids[i], end); }
     drawn[id + '/'] = src;
   }
+  /* תצוגת לילה: '' תמיד בהירה, 'eve' מ-20:00 עד 6:00, 'on' תמיד כהה. נשמר במכשיר הזה בלבד */
+  var dark = null;
+  function dusk() {
+    var m = keep('night'), h = new Date().getHours(), on = m === 'on' || m === 'eve' && (h >= 20 || h < 6); if (on === dark) return; dark = on;
+    document.documentElement.setAttribute('data-night', on ? '1' : '0'); if (N.night) N.night(on);
+  }
   function render() {
-    document.documentElement.style.setProperty('--z', (S.font || 100) / 100);
+    document.documentElement.style.setProperty('--z', (S.font || 100) / 100); dusk(); document.body.className = 'in-' + tab;
     var y = window.pageYOffset, home = S.ready && tab === 'today';
     $('nav').style.display = S.ready && !S.member ? '' : 'none'; if (S.member) { tab = 'today'; home = S.ready; }
     put('head', home ? head() : ''); $('scene').style.display = home && (!S.member || S.p.book || S.p.month) ? '' : 'none';
     if (S.ready) { var w = cur(), p = C.position(S.entries, w); put('scene', window.Scene.html(S.viewer)); var f = w.id + p.line + '/' + w.lines; if (drawn.col !== f || !$('col').firstChild) { drawn.col = f; $('col').innerHTML = window.Scene.fill(p.line, w.lines); } }
     patch('view', !S.ready ? welcome() : home ? S.member ? memberView() : today() : tab === 'compare' ? compare() : tab === 'month' ? month() : settings());
     put('nav', [['today', 'היום'], ['compare', 'התקדמות'], ['month', 'החודש'], ['settings', 'הגדרות']].map(function (t) { return '<button data-a="tab" data-v="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + icon(t[0]) + t[1] + '</button>'; }).join(''));
-    if (window.pageYOffset !== y) window.scrollTo(0, y); flow(); think();
+    if (window.pageYOffset !== y) window.scrollTo(0, y); flow(); think(); TK.fit($('view')); if (window.Bot) window.Bot.allow(!!S.ready && !(S.web && S.web !== 'ok') && (!S.member || !!S.me && !!(S.p.now || S.p.today || S.p.month || S.p.book || S.p.pay)));
   }
   function refresh() { load(); render(); if (shown) day(shown); }
 
   /* ---- חלונות ---- */
-  function sheet(html) { $('toast').className = ''; $('sheet').innerHTML = '<div class="box" role="dialog" aria-modal="true">' + html + '</div>'; $('sheet').hidden = false; }
+  function sheet(html) { $('toast').className = ''; window.Sheet.put($('sheet'), html); }
   function close() { $('sheet').hidden = true; $('sheet').innerHTML = ''; shown = null; onSave = null; }
   function day(k) {
     shown = k;
@@ -918,6 +1003,10 @@
     toast(text || 'נרשם: ' + lines(n), e && function () { N.remove(e.id, true); });
   }
   function set(o) { N.set(JSON.stringify(o)); refresh(); }
+  function tillBtns() {
+    var r = live(), w = r && C.work(K, r.work) || cur(), n = C.upLine(S.entries, w, w.lines), v = C.speed(S.entries, S.time, w, now()); if (r && r.aim && r.aim.line === w.lines) n = 0;
+    return (n ? '<button type="button" class="btn" data-a="till">עד סוף ה' + esc(w.name) + '<small class="sub">' + lines(n) + (v ? ', ' + about(n * v) : '') + '</small></button>' : '') + '<button type="button" class="btn" data-a="tillask">עד שורה מסוימת</button>';
+  }
   function switches() { return '<div class="list" style="margin-top:14px">' + sw('quiet', 'מצב שקט', '') + sw('focus', 'מצב ריכוז', '') + '</div>'; }
   function devForm(m, isNew) {
     ask({
@@ -955,7 +1044,7 @@
     var w = cur(), p = C.position(S.entries, w), fresh = !C.count(S.entries, w.id) && !w.off, more = 0;
     ask({
       title: 'באיזו שורה אתה עכשיו?', max: 3, ok: 'לרשום', note: 'השורה האחרונה שסיימת ב' + esc(w.name) + ', מ-1 עד ' + w.lines + '.', top: K.works.length > 1 ? works().replace(/data-a="cur"/g, 'data-a="curwhere"') : '',
-      extra: '<button class="btn" data-a="fix">' + (fresh ? 'התחלתי לפני כן, רק לסמן את המקום' : 'רק לתקן את המקום, בלי להוסיף שורות') + '</button>',
+      extra: '<button class="btn" data-a="fix">' + (fresh ? 'התחלתי לפני כן, רק לסמן את המקום' : 'רק לתקן את המקום, בלי להוסיף שורות') + '</button>' + (TK.fits(w) ? '<button class="btn" data-a="tikkun">לבחור לפי המילים בתיקון</button>' : '') + '<button class="btn" data-a="pages">לעבור הלאה ולהשלים אחר כך</button>',
       save: function (v) {
         var n = num(v, 1, w.lines); if (!n) return bad('ב' + w.name + ' יש ' + w.lines + ' שורות. צריך מספר בין 1 ל-' + w.lines);
         var d = C.advance(S.entries, w, n, more); if (!d) return bad('זה המקום שכבר רשום. אם נכתבו מאז עוד ' + w.plural + ', מוסיפים אותם למעלה');
@@ -974,7 +1063,15 @@
     $('f').oninput = live; $('live').onclick = function (e) { var m = e.target.getAttribute('data-m'); if (m) { more = Math.max(0, Math.min(20, more + +m)); live(); } }; live();
   }
 
+  var TK = window.Tik, tops = {};
   var A = {
+    turn: function (v) {
+      var go = turning, w = turnWork(), was = C.position(S.entries, w).line, z = JSON.parse(JSON.stringify({ off: w.off, aside: w.aside || [], moves: w.moves || [], tik: w.tik || null })), ok; turning = null; close();
+      if (v !== 'stay' && live() && live().aim) N.aim(0, 0); saveConf(function (c) { ok = G2.choose(c, S.entries, w.id, v, Date.now()); }); if (go) before(go, 0, true);
+      if (ok) toast(G2.chose(w, v, was), function () { saveConf(function (c) { var x = C.work(c, w.id); x.off = z.off; x.aside = z.aside; x.moves = z.moves; x.tik = z.tik; }); });
+    },
+    pages: function () { var w = turnWork(), x = G2.pages(S.entries, w, C.speed(S.entries, S.time, w, now()) * 6e4), off = !!(K.turn && K.turn.off); turning = null; close(); sheet('<h2>' + esc(w.plural) + ' להשלמה</h2><p class="note">' + esc(x.p) + '</p>' + turnRows(x.b) + '<div class="list"><button type="button" class="sw" role="switch" aria-checked="' + !off + '" data-a="turnoff"><span><b>להציע לי לעבור</b><small>לפני כתיבה, כשלא נשארו מספיק שורות</small></span><i></i></button></div><button class="btn plain" data-a="close">סגירה</button>'); },
+    turnoff: function () { saveConf(function (c) { c.turn = c.turn || {}; c.turn.off = !c.turn.off; }); A.pages(); },
     askset: function (v) { var a = v.split('|'), x = Q.find(Q.mind(BR.B), a[0]), k = now(); if (!x) return; N.reply(k, a[0], x.s ? lastEnd() || Date.now() : Date.now(), +a[1]); close(); brVer++; (BR.B[k] = BR.B[k] || {}).q = Object.assign({}, BR.B[k].q); BR.B[k].q[a[0]] = [Date.now(), +a[1]]; render(); toast('תודה, נכנס לחישוב', function () { N.reply(k, a[0], 0, -1); delete BR.B[k].q[a[0]]; brVer++; }); },
     askedit: function (i) { var x = Q.find(Q.mind(BR.B), i); sheet('<h2>' + esc(x.q) + '</h2>' + chipsOf(x) + '<button class="btn plain" data-a="close">סגירה</button>'); },
     askpass: function (i) { mindSave(function (m) { var k = now(), p = {}; p[k] = (m.pass && m.pass[k] || []).concat(i); m.pass = p; }); render(); },
@@ -1046,20 +1143,20 @@
     personnew: function (k) { out = null; personForm(k === 'buyer' ? { k: k, name: '', tel: '', mail: '', w: K.cur, total: 0, n: 0, base: 0 } : { k: k, name: '', tel: '', mail: '' }, true); },
     person: function (v) { var q = v.split('|'), p = G2.person(K, q[0]); if (!q[1]) out = null; if (p) personForm(p); },
     persondel: function (i) { var a = K.people, b = K.tools, p = G2.person(K, i); out = null; saveConf(function (c) { G2.forget(c, i); }); close(); toast('נמחק: ' + p.name, function () { saveConf(function (c) { c.people = a; c.tools = b; }); }); },
-    toolgo: function (v) { var go = starting; starting = null; if (v === 'all') saveConf(function (c) { dueNow().forEach(function (y) { if (y.k === 'care') G2.mark(c, y.id, Date.now()); }); }); close(); if (go) go(); },
+    toolgo: function (v) { var go = starting, a = dueNow(); starting = null; if (v === 'all') saveConf(function (c) { a.forEach(function (y) { if (y.k === 'care') G2.mark(c, y.id, Date.now()); }); }); close(); if (go) go(); },
     score: function () {
       var x = scoreNow(); if (!x) return; var row = function (t, v) { return '<tr><th>' + t + '</th><td><b>' + v + '</b></td></tr>'; };
-      sheet('<h2>הציון של היום: ' + x.score + ', ' + x.name + '</h2><table class="tbl in"><tbody>' + row('נכתבו מתוך היעד', x.n + ' מתוך ' + x.goal) + row('אחוז מהיעד', x.done + '%') + (x.hour ? row('שורות לשעה', one(x.hour)) : '') + (x.rate ? row('הקצב מול הרגיל', x.rate + '%') : '') + '</tbody></table><p>' + (x.rate ? '70 נקודות על היעד של היום, ו-30 על הקצב: כמה שורות בשעה, מול הקצב הרגיל בחודש האחרון.' : 'כרגע הציון הוא לפי היעד בלבד. כשכותבים עם השעון, גם הקצב לשעה נכנס לציון.') + ' הציון עולה במשך היום, ומתחיל מחדש בכל יום.</p><button class="btn main" data-a="close">הבנתי</button>');
+      sheet('<h2>הציון של היום: ' + x.score + ', ' + x.name + '</h2><table class="tbl in"><tbody>' + row('נכתבו מתוך היעד', x.n + ' מתוך ' + x.goal) + row('אחוז מהיעד', x.done + '%') + row('כמה מהיום עבר', x.past + '%') + (x.hour ? row('שורות לשעה', one(x.hour)) : '') + (x.rate ? row('הקצב מול הרגיל', x.rate + '%') : '') + '</tbody></table><p>' + 'הציון משווה בין מה שכתבת לבין כמה מהיום כבר עבר. בתחילת היום הוא גבוה, וכל שורה מעלה אותו. כשהזמן עובר בלי שורות הוא יורד לאט. בסוף היום רק יעד מלא הוא 100, ופחות משליש מהיעד הוא 0. היום נמדד לפי שעות הכתיבה שלך.</p><button class="btn main" data-a="close">הבנתי</button>');
     },
     fold: function (v) { folds[v] = !folds[v]; keep('folds', Object.keys(folds).filter(function (k) { return folds[k]; }).join(',')); render(); },
-    setin: function (v) { var x = v.split('|'), h; tab = 'settings'; setIn = x[0]; find = ''; render(); h = x[1] && $('view').querySelectorAll('h2')[+x[1]]; window.scrollTo(0, h ? Math.max(0, h.getBoundingClientRect().top + window.pageYOffset - 16) : 0); if (h) h.className = 'here'; },
-    setback: function () { setIn = find = ''; render(); window.scrollTo(0, 0); },
+    setin: function (v) { var x = v.split('|'), h; if (tab === 'settings' && !setIn && !find) tops.set = window.pageYOffset; tab = 'settings'; setIn = x[0]; find = ''; render(); h = x[1] && $('view').querySelectorAll('h2')[+x[1]]; window.scrollTo(0, h ? Math.max(0, h.getBoundingClientRect().top + window.pageYOffset - 16) : 0); if (h) h.className = 'here'; },
+    setback: function () { setIn = find = ''; render(); window.scrollTo(0, tops.set || 0); }, // חוזרים למקום ברשימה, לא לראש הדף
     rec: function () { sheet('<h2>כמה שורות כתבת עכשיו?</h2><p class="note">' + (rowsOf() ? 'מה שנכתב מול הטאבלט כבר נספר לבד.' : 'נגיעה במספר רושמת אותו.') + '</p><div class="nums">' + S.amounts.map(function (a) { return '<button data-a="add" data-v="' + a + '" aria-label="הוספת ' + lines(a) + '">' + a + '</button>'; }).join('') + '</div><button class="btn" data-a="other" data-v="' + now() + '">מספר אחר</button><button class="btn" data-a="where">לפי השורה שבה אני עומד</button><button class="btn plain" data-a="close">סגירה</button>'); },
-    runmore: function () { var r = live(), l = look(); if (!r) return; sheet('<h2>שעת סיום ועוד</h2>' + (r.end && !l.on ? '<button class="btn" data-a="more" data-v="15">עוד רבע שעה</button>' : '') + (l.on ? l.free ? '' : '<button class="btn" data-a="pause" data-v="-1">הפסקה בלי הגבלת זמן</button>' : '<button class="btn" data-a="timer">' + (r.end ? 'לשנות את שעת הסיום' : 'לקבוע שעת סיום') + '</button>') + '<button class="btn" data-a="wifi">לחבר מכשיר מקרוב</button><button class="btn plain" data-a="close">סגירה</button>'); },
-    tab: function (v) { setIn = find = ''; tab = v; err = ''; hour = -1; if (v === 'month') step = 0; render(); window.scrollTo(0, 0); },
+    runmore: function () { var r = live(), l = look(); if (!r) return; sheet('<h2>שעת סיום ועוד</h2>' + (r.end && !l.on ? '<button class="btn" data-a="more" data-v="15">עוד רבע שעה</button>' : '') + (l.on ? l.free ? '' : '<button class="btn" data-a="pause" data-v="-1">הפסקה בלי הגבלת זמן</button>' : '<button class="btn" data-a="timer">' + (r.end ? 'לשנות את שעת הסיום' : 'עד סוף ה' + esc((C.work(K, r.work) || cur()).name) + ', עד שורה או עד שעה') + '</button>') + '<button class="btn" data-a="wifi">לחבר מכשיר מקרוב</button><button class="btn plain" data-a="close">סגירה</button>'); },
+    tab: function (v) { var same = tab === v && !setIn && !find; if (!setIn && !find) tops[tab] = window.pageYOffset; setIn = find = ''; tops.set = 0; tab = v; err = ''; hour = -1; if (v === 'month') step = 0; render(); window.scrollTo(0, same ? 0 : tops[v] || 0); }, // כל לשונית נפתחת איפה שעזבו אותה. נגיעה שנייה באותה לשונית עולה לראש
     add: function (v) { close(); add(now(), +v); }, where: where,
     cur: function (v) { saveConf(function (c) { c.cur = v; }); }, curwhere: function (v) { saveConf(function (c) { c.cur = v; }); where(); },
-    fix: function () { var w = cur(), n = num($('f').value.trim(), 1, w.lines); if (!n) return bad('כותבים למעלה את מספר השורה, מ-1 עד ' + w.lines); var old = w.off, off = C.relocate(S.entries, w, n); close(); saveConf(function (c) { C.work(c, w.id).off = off; }); toast('המקום עודכן לשורה ' + n, function () { saveConf(function (c) { C.work(c, w.id).off = old; }); }); },
+    fix: function () { var w = cur(), n = num($('f').value.trim(), 1, w.lines); if (!n) return bad('כותבים למעלה את מספר השורה, מ-1 עד ' + w.lines); var old = w.off, tik = w.tik || null, off = C.relocate(S.entries, w, n); close(); saveConf(function (c) { var x = C.work(c, w.id); x.off = off; if (tik && n === w.lines) TK.put(x, C.count(S.entries, w.id) + off, TK.pageAt(w, C.count(S.entries, w.id) + w.off) + 1); }); toast('המקום עודכן לשורה ' + n, function () { saveConf(function (c) { var x = C.work(c, w.id); x.off = old; x.tik = tik; }); }); },
     train: function () { sheet('<h2>מצב אימון</h2><p>השעון, ההפסקות וההתראות עובדים רגיל. בסוף לא נרשם כלום: לא שורות, לא זמן ולא משכורת.</p><button class="btn main" data-a="train2">להתחיל אימון</button><button class="btn" data-a="close">ביטול</button>'); },
     train2: function () { close(); N.train(); refresh(); toast('אימון. בהצלחה!'); },
     allrows: function () { var x = rowsOf(); if (!x) return; sheet('<h2>השורות של היום</h2><table class="tbl in"><thead><tr><th>שעה</th><th>זמן</th><th></th></tr></thead><tbody>' + x.l.slice().reverse().map(function (y) { return '<tr><th>' + hm(y[3]) + '</th><td><b>' + mmss(y[1] * 1000) + '</b></td><td>' + (y[2] ? 'לפי השעון' : '') + '</td></tr>'; }).join('') + '</tbody></table><button class="btn" data-a="close">סגירה</button>'); },
@@ -1075,8 +1172,8 @@
     cut: function (v, b) { [].forEach.call($('cut').children, function (x) { var on = x === b; x.className = 'chip' + (on ? ' sel' : ''); x.setAttribute('aria-pressed', on); }); },
     alert: function (k) { sheet('<h2>' + ALERTS.filter(function (x) { return x[0] === k; })[0][1] + '</h2><p class="note">נגיעה משמיעה את הצליל ובוחרת אותו.</p>' + TONES.map(function (x) { return '<button class="btn' + (((S.tones || {})[k] || '') === x[0] ? ' main' : '') + '" data-a="tone" data-v="' + k + '|' + x[0] + '">' + x[1] + '</button>'; }).join('') + '<button class="btn plain" data-a="close">סגירה</button>'); },
     tone: function (v) { var k = v.split('|')[0], t = v.split('|')[1], o = {}; Object.keys(S.tones || {}).forEach(function (x) { o[x] = S.tones[x]; }); if (t) o[k] = t; else delete o[k]; N.tone(t); set({ tones: o }); A.alert(k); },
-    relay: function (v) { set({ relay: v }); if (v && !S.canPhone) toast('עכשיו מאשרים בטלפון, כאן למטה'); }, okphone: function () { N.allowPhone(); }, okanswer: function () { N.allowAnswer(); }, relaytest: function () { N.relayTest(); toast('נשלחה הודעת ניסיון. היא אמורה לקפוץ בטאבלט תוך כמה שניות'); }, appinfo: function () { N.appInfo(); },
-    update: function (v) { upd = v === 'check' ? 'בודק…' : 'מוריד…'; if ($('updbox')) $('updbox').innerHTML = updBox(); else toast(upd); N.update(v); }, updpick: function () { N.updatePick(); }, push: function (id) { toast('רגע, מכין את העדכון…'); N.push(id, true); }, pushall: function () { toast('רגע, שולח לכל המכשירים…'); N.pushAll(); }, unpush: function (id) { N.push(id, false); },
+    relay: function (v) { set({ relay: v }); if (v && !S.canPhone) toast('עכשיו מאשרים בטלפון, כאן למטה'); }, okphone: function () { N.allowPhone(); }, okanswer: function () { N.allowAnswer(); }, okshow: function () { N.allowShow(); }, relaytest: function () { N.relayTest(); toast('נשלחה הודעת ניסיון. היא אמורה לקפוץ בטאבלט תוך כמה שניות'); }, appinfo: function () { N.appInfo(); },
+    update: function (v) { upd = v === 'check' ? 'בודק…' : 'מוריד…'; if (!updDraw()) toast(upd); N.update(v); }, updsheet: function () { upd = ''; close(); sheet('<h2>עדכון האפליקציה</h2><div class="updbox">' + updBox() + '</div><button class="btn plain" data-a="close">סגירה</button>'); if (!newer()) A.update('check'); }, updpick: function () { N.updatePick(); }, push: function (id) { toast('רגע, מכין את העדכון…'); N.push(id, true); }, pushall: function () { toast('רגע, שולח לכל המכשירים…'); N.pushAll(); }, unpush: function (id) { N.push(id, false); },
     run: function () { close(); before(function () { N.start(0); refresh(); toast('השעון פועל. בהצלחה!'); }); },
     /* תפריט שנפתח מתוך הכפתור */
     quick: function (v, b) {
@@ -1090,7 +1187,7 @@
     pause: function (m) { close(); if (+m > 0 && +m !== S.brk) N.set(JSON.stringify({ brk: +m })); N.pause(+m); refresh(); toast(+m > 0 ? 'הפסקה של ' + dur(+m) : 'הכתיבה בהפסקה'); },
     pauseother: function () { ask({ title: 'כמה דקות הפסקה?', value: S.brk, save: function (v) { var n = num(v, 1, 180); if (!n) return bad('צריך מספר בין 1 ל-180'); A.pause(n); } }); },
     resume: function () { N.resume(); refresh(); toast('ממשיכים לכתוב'); }, longer: function (m) { N.longer(+m); refresh(); },
-    unit: function (v) { set({ unit: v }); }, font: function (v) { set({ font: +v }); },
+    unit: function (v) { set({ unit: v }); }, font: function (v) { set({ font: +v }); }, night: function (v) { keep('night', v); render(); },
     payby: function (v) { saveConf(function (c) { c.works.forEach(function (w) { w.by = v; }); }); },
     aim: function () {
       var a = K.aim || {}, w = cur();
@@ -1170,17 +1267,28 @@
     card: function () { sheet('<h2>לחבר כרטיס</h2><p id="cardt">מצמידים את גב הטלפון לרב-קו, ומחכים רגע.</p><button class="btn" data-a="cardx">ביטול</button>'); N.cardLearn(); }, cardx: function () { N.cardStop(); close(); },
     cardoff: function () { N.cardForget(); refresh(); toast('הכרטיס נותק'); }, nfcon: function () { close(); N.nfcOn(); },
     cardmin: function () { ask({ title: 'כמה זמן לכתוב כשמניחים?', note: 'בדקות. 0 אומר בלי זמן קבוע, עד שמרימים.', value: String(S.cardMin), save: function (v) { var n = num(v, 0, 720); if (n === null) return bad('צריך מספר בין 0 ל-720'); close(); set({ cardMin: n }); } }); },
+    /* לכתוב עד סוף העמוד, או עד שורה מסוימת */
+    till: function (v) {
+      var r = live(), w = r && C.work(K, r.work) || cur(), line = +v || w.lines, n = C.upLine(S.entries, w, line), go = function (k) { N.aim(k, line); refresh(); toast('כותבים עד ' + aimName(w, line)); }; if (!n) return $('e') ? bad('שורה ' + line + ' כבר כתובה') : toast('שורה ' + line + ' כבר כתובה'); close();
+      if (!r) return before(function () { N.start(0); go(n); }, 0, true); if (look().on) N.resume(); go(n + C.since(S.entries, { at: r.at, day: r.day || C.key(new Date(r.at)), work: w.id }, false));
+    },
+    tillask: function () {
+      var r = live(), w = r && C.work(K, r.work) || cur(), at = C.position(S.entries, w).line, v = C.speed(S.entries, S.time, w, now()), say = function () { var n = num($('f').value.trim(), 1, w.lines), k = n && C.upLine(S.entries, w, n); $('e').textContent = ''; $('live').innerHTML = k ? '<p class="note">' + lines(k) + (v ? ', ' + about(k * v) + '. עד ' + clock(Date.now() + k * v * 6e4) : '') + '</p>' : ''; };
+      ask({ title: 'עד איזו שורה לכתוב?', note: (at ? 'עכשיו אתה אחרי שורה ' + at + '.' : 'עכשיו אתה בתחילת ה' + esc(w.name) + '.') + ' ב' + esc(w.name) + ' יש ' + w.lines + ' שורות.', value: String(Math.min(w.lines, Math.floor(at / 5) * 5 + 10)), ok: r ? 'לכתוב עד השורה הזאת' : 'להתחיל לכתוב', save: function (x) { var n = num(x, 1, w.lines); if (!n) return bad('כותבים מספר שורה, מ-1 עד ' + w.lines); A.till(n); } });
+      $('f').oninput = say; say();
+    },
     timer: function () {
-      var r = live(), plan = C.planned(K, now()).map(function (b) { return C.until(b.to, Date.now()); }).filter(function (t) { return t && (!r || t !== r.end) && t - Date.now() > 6e5; })[0], go = function (t) { close(); if (r) A.end(t); else before(function () { N.start(t); refresh(); toast('בהצלחה! כותבים עד ' + clock(t)); }); };
+      var r = live(), plan = C.planned(K, now()).map(function (b) { return C.until(b.to, Date.now()); }).filter(function (t) { return t && (!r || t !== r.end) && t - Date.now() > 6e5; })[0], go = function (t) { close(); if (r) A.end(t); else before(function () { N.start(t); refresh(); toast('בהצלחה! כותבים עד ' + clock(t)); }, t - Date.now()); };
       if (S.viewer && !r) return toast(who() + ' לא כותב כרגע');
       ask({
         title: r ? S.viewer ? 'מתי הוא מסיים?' : 'עד מתי כותבים?' : 'כמה זמן לכתוב?', type: 'time', head: r && (r.end || S.viewer) ? 'שעת הסיום' : 'או עד שעה מסוימת', value: clock(r && look().end || Date.now() + 36e5), ok: r ? 'לשנות' : 'לכתוב עד השעה הזו',
-        top: S.viewer || r && r.end ? '' : '<div class="nums durs">' + [[30, 'חצי שעה'], [45, '45 דקות'], [60, 'שעה'], [90, 'שעה וחצי'], [120, 'שעתיים'], [180, '3 שעות']].filter(function (x) { return S.durs.indexOf(x[0]) < 0; }).concat(S.durs.map(function (m) { return [m, dur(m)]; })).sort(function (x, y) { return x[0] - y[0]; }).slice(0, 9).map(function (x) { return '<button type="button" data-a="dur" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' + (plan ? '<button type="button" class="btn" data-a="untilt" data-v="' + plan + '">עד ' + clock(plan) + (K.sched.mode === 'manual' ? ', כמו שתכננת' : ', כמו בדרך כלל') + '</button>' : ''),
+        top: S.viewer || r && r.train ? '' : tillBtns() + (r && r.end ? '' :
+        '<div class="nums durs">' + [[30, 'חצי שעה'], [45, '45 דקות'], [60, 'שעה'], [90, 'שעה וחצי'], [120, 'שעתיים'], [180, '3 שעות']].filter(function (x) { return S.durs.indexOf(x[0]) < 0; }).concat(S.durs.map(function (m) { return [m, dur(m)]; })).sort(function (x, y) { return x[0] - y[0]; }).slice(0, 9).map(function (x) { return '<button type="button" data-a="dur" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' + (plan ? '<button type="button" class="btn" data-a="untilt" data-v="' + plan + '">עד ' + clock(plan) + (K.sched.mode === 'manual' ? ', כמו שתכננת' : ', כמו בדרך כלל') + '</button>' : '')),
         fields: S.viewer ? '' : switches(),
         save: function (v) { var t = /^\d\d:\d\d$/.test(v) && C.until(v, Date.now()); if (!t) return bad('צריך שעה ב-12 השעות הקרובות'); go(t); }
       });
     },
-    dur: function (m) { if (live()) return A.untilt(Date.now() + m * 6e4 - look().done); close(); before(function () { N.startFor(+m); refresh(); toast('בהצלחה! כותבים עד ' + clock(Date.now() + m * 6e4)); }); }, untilt: function (t) { close(); if (live()) return A.end(Math.max(Date.now(), +t)); before(function () { N.start(+t); refresh(); toast('בהצלחה! כותבים עד ' + clock(+t)); }); },
+    dur: function (m) { if (live()) return A.untilt(Date.now() + m * 6e4 - look().done); close(); before(function () { N.startFor(+m); refresh(); toast('בהצלחה! כותבים עד ' + clock(Date.now() + m * 6e4)); }, m * 6e4); }, untilt: function (t) { close(); if (live()) return A.end(Math.max(Date.now(), +t)); before(function () { N.start(+t); refresh(); toast('בהצלחה! כותבים עד ' + clock(+t)); }, +t - Date.now()); },
     more: function (m) { var r = live(); if (!r) return; if (S.viewer) return A.end(Math.max(Date.now(), (r.end || Date.now()) + m * 6e4)); N.more(+m); refresh(); toast(live() ? 'מסיימים ב-' + clock(look().end) : 'הכתיבה הסתיימה'); },
     end: function (t) { N.end(t); if (S.member) toast('שולח…'); else { refresh(); toast(live() ? 'מסיימים ב-' + clock(t) : 'הכתיבה הסתיימה'); } },
     minutes: function () { ask({ title: 'כמה דקות כתבת באמת?', note: 'לא יותר מ-1200 דקות.', save: function (v) { var n = num(v, 1, 1200); if (!n) return bad('צריך מספר בין 1 ל-1200'); close(); N.minutes(n); refresh(); toast('נרשם: ' + dur(n)); } }); },
@@ -1189,13 +1297,13 @@
     answerother: function () { ask({ title: 'כמה שורות?', note: 'ב' + dur(S.pend.m) + ' שהסתיימו ב-' + clock(S.pend.slot), value: S.pend.n || '', save: function (v) { var n = num(v, 1); if (!n) return bad('צריך מספר בין 1 ל-2000'); close(); A.answer(n); } }); },
     stop: function () {
       if (live() && live().train) { N.save(0, 0); refresh(); return toast('האימון נגמר. לא נרשם כלום'); }
-      if (!K.run) return refresh(); var r = K.run, m = running(), g = r.desk ? 0 : N.guess(m, Date.now(), r.work), own = !!r.desk;
+      if (!K.run) return refresh(); var r = K.run, m = running(), g = r.desk ? 0 : r.aim ? r.aim.n : N.guess(m, Date.now(), r.work), own = !!r.desk || !!r.aim;
       var w = C.work(K, r.work) || cur(), store = function (line) {
         var d = num($('f').value.trim(), 1, 1200), n = num($('p2').value.trim() || '0', 0); if (!d) return bad('צריך מספר דקות בין 1 ל-1200'); if (n === null) return bad('שורות: מספר בין 0 ל-2000');
         close(); N.save(d, line ? 0 : n); refresh(); if (line) { if (w.id !== K.cur) A.cur(w.id); where(); } else toast('נרשם: ' + dur(d) + (n ? ', ' + lines(n) : ''));
       };
       ask({
-        title: 'סיימת לכתוב?', note: m > 300 && !r.end ? 'השעון פעל ' + dur(m) + '. אם שכחת לעצור, כותבים כאן את המספר הנכון.' : r.desk ? 'השורות כבר נרשמו בטאבלט. כאן מוסיפים רק שורות שלא נספרו בו.' : g ? 'השורות כאן הן לפי הממוצע שלך בזמן כזה. אפשר לתקן.' : look().off >= 6e4 ? 'בלי ההפסקות: ' + dur(look().off / 6e4) + '. אפשר לתקן.' : 'אפשר לתקן, למשל אם הייתה הפסקה.', head: 'כמה דקות', value: Math.min(Math.max(m, 1), 1200), ok: 'לסיים ולשמור',
+        title: 'סיימת לכתוב?', note: m > 300 && !r.end ? 'השעון פעל ' + dur(m) + '. אם שכחת לעצור, כותבים כאן את המספר הנכון.' : r.desk ? 'השורות כבר נרשמו בטאבלט. כאן מוסיפים רק שורות שלא נספרו בו.' : r.aim ? 'קבעת לכתוב ' + lines(r.aim.n) + ', עד ' + esc(aimName(C.work(K, r.work) || cur(), r.aim.line)) + '. אם עצרת קודם, מתקנים כאן.' : g ? 'השורות כאן הן לפי הממוצע שלך בזמן כזה. אפשר לתקן.' : look().off >= 6e4 ? 'בלי ההפסקות: ' + dur(look().off / 6e4) + '. אפשר לתקן.' : 'אפשר לתקן, למשל אם הייתה הפסקה.', head: 'כמה דקות', value: Math.min(Math.max(m, 1), 1200), ok: 'לסיים ולשמור',
         fields: '<label class="lb">כמה שורות<input id="p2" inputmode="numeric" maxlength="4" value="' + (g || '') + '"></label>', save: function () { store(); },
         extra: '<button class="btn" data-a="stopwhere">לרשום לפי השורה שבה אני עומד</button><button class="btn bad" data-a="nostop">לעצור בלי לשמור</button>'
       });
@@ -1225,6 +1333,7 @@
     pickday: function (v, b) { var on = b.className.indexOf('sel') < 0; b.className = 'chip' + (on ? ' sel' : ''); b.setAttribute('aria-pressed', on); },
     flip: function (v, b) { b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); },
     grace: function () { ask({ title: 'כמה דקות מותר בטלפון?', note: 'אחרי עשר דקות בלי הטלפון, הזמן מתחדש.', value: S.grace, save: function (v) { var n = num(v, 1, 30); if (!n) return bad('צריך מספר בין 1 ל-30'); close(); set({ grace: n }); } }); },
+    voicedir: function () { N.clipFolder(); },
     okquiet: function () { N.allowQuiet(); }, okfocus: function () { N.allowFocus(); }, tile: function () { N.addTile(); },
     adddev: function () { sheet('<h2>של מי המכשיר?</h2><p class="note">אחר כך אפשר לשנות בדיוק מה הוא רואה.</p>' + [['home', 'הבית', 'אם אתה כותב עכשיו, מתי אתה מסיים, וגם לשנות את השעה'], ['buyer', 'הקונה', 'איפה הספר עומד ומה נכתב החודש, בלי שעות'], ['other', 'מישהו אחר', 'אני אבחר מה הוא רואה'], ['mine', 'עוד מכשיר שלי', 'רואה הכול, וגם רושם ומתקן']].map(function (x) { return '<button class="pick" data-a="newdev" data-v="' + x[0] + '"><b>' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('') + '<button class="btn" data-a="close">ביטול</button>'); },
     newdev: function (v) {
@@ -1286,7 +1395,7 @@
           var mi = $('w5').value.trim().replace(',', '.'); if (mi && !(/^\d{1,3}(\.\d+)?$/.test(mi) && +mi > 0)) return bad('דקות לשורה: מספר כמו 4 או 4.5');
           close(); saveConf(function (c) {
             var x = C.work(c, id); if (!x) { x = { id: 'w' + Date.now().toString(36), off: 0 }; c.works.push(x); }
-            else if (x.lines !== n) { var line = Math.min(C.position(S.entries, x).line, n - 1); var pl0 = c.plan && c.plan.work === id && C.status(S.entries, x, c.plan, now(), K).units; x.off = C.mod(line - C.count(S.entries, id), n); x.lines = n; if (c.plan && c.plan.work === id) c.plan = C.plan(S.entries, x, c.plan.total, pl0, c.plan.to, now()); }
+            else if (x.lines !== n) { var line = Math.min(C.position(S.entries, x).line, n - 1); var pl0 = c.plan && c.plan.work === id && C.status(S.entries, x, c.plan, now(), K).units; x.off = C.mod(line - C.count(S.entries, id), n); x.lines = n; x.aside = []; x.moves = []; x.tik = null; if (c.plan && c.plan.work === id) c.plan = C.plan(S.entries, x, c.plan.total, pl0, c.plan.to, now()); }
             x.name = v; x.plural = pl; x.lines = n; x.price = pr; x.mins = +mi || 0;
           });
         }
@@ -1313,6 +1422,7 @@
     recaptime: function () { ask({ title: 'באיזו שעה לסכם את היום?', type: 'time', value: S.recapTime, save: function (v) { if (!/^\d\d:\d\d$/.test(v)) return bad('צריך לבחור שעה'); close(); set({ recapTime: v }); } }); },
     amount: function (i) { ask({ title: 'איזה מספר יהיה בכפתור?', value: S.amounts[i], save: function (v) { var n = num(v, 1), a = S.amounts.slice(); if (!n) return bad('צריך מספר בין 1 ל-2000'); a[i] = n; close(); set({ amounts: a }); } }); },
     goal: function () { ask({ title: 'כמה שורות ביום רגיל?', note: 'היעד משותף לכל המכשירים. 0 מבטל אותו.', value: S.goal, save: function (v) { var n = num(v, 0); if (n === null) return bad('צריך מספר בין 0 ל-2000'); close(); set({ goal: n }); } }); },
+    openeye: function () { N.eyeMode(true); },
     opendesk: function () { N.set('{"desk":true,"ready":true,"viewer":false,"asker":false}'); N.open('desk.html'); },
     start: function (v) { set({ ready: true, asker: v === '1', viewer: v !== '1' }); if (v === '1') N.askPermission(); else { N.askPermission(); tab = 'settings'; render(); A.join(); } },
     join: function () { ask({ title: 'מה הקוד?', note: 'הקוד מופיע בטלפון של הסופר: הגדרות, מכשירים.', code: true, ok: 'חיבור', extra: ways('nearfind', ''), save: function (v) { v = v.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v.length !== 12) return bad('בקוד יש 12 אותיות ומספרים'); bad('רגע, מתחבר…'); busy = 'join'; N.join(v); } }); },
@@ -1323,6 +1433,11 @@
     leave: function () { sheet('<h2>לנתק את המכשיר הזה?</h2><p class="note">השורות שכבר כאן יישארו, אבל הוא לא יתעדכן יותר. כדי לחבר אותו שוב צריך קוד' + (S.code ? ': <bdi>' + codeText() + '</bdi>' : ' מהסופר.') + '</p><button class="btn bad" data-a="leave2">לנתק</button><button class="btn" data-a="close">ביטול</button>'); },
     leave2: function () { N.leave(); close(); refresh(); }
   };
+  /* התיקון: אותו חלון כמו בטאבלט */
+  TK.wire(A, { sheet: function (h) { shown = null; sheet(h + '<button class="btn plain" data-a="close">סגירה</button>'); }, get: function () { var w = cur(); return { w: w, total: C.count(S.entries, w.id) + w.off }; }, set: function (p, l) {
+    var w = cur(), z = JSON.parse(JSON.stringify({ off: w.off, tik: w.tik || null })); if (S.viewer) return toast('את המקום קובעים בטלפון של הסופר'); close(); saveConf(function (c) { var y = C.work(c, w.id); y.off = C.relocate(S.entries, y, l - 1); TK.put(y, C.count(S.entries, y.id) + y.off, p); });
+    toast('עכשיו: ' + TK.title({ p: p, l: l }), function () { saveConf(function (c) { var y = C.work(c, w.id); y.off = z.off; y.tik = z.tik; }); });
+  } });
   function hit(e) { var b = e.target.closest && e.target.closest('[data-a]'); if (b && !b.disabled) { if (held && Date.now() - held < 900) { held = 0; return true; } A[b.getAttribute('data-a')](b.getAttribute('data-v'), b); return true; } }
   function scrub(e) {
     var c = e.target.closest && e.target.closest('#chart'); if (!c) return;
@@ -1339,7 +1454,10 @@
   document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.tagName === 'rect') { e.preventDefault(); hit(e); } if (e.key === 'Escape' && !$('sheet').hidden) close(); });
   document.addEventListener('input', function (e) { if (e.target.id === 'find') { find = e.target.value; render(); } });
   document.addEventListener('submit', function (e) { e.preventDefault(); if (onSave) onSave($('f').value.trim()); });
-  window.goBack = function () { if (!$('sheet').hidden) { close(); return true; } if (S.ready && tab === 'settings' && (setIn || find)) { A.setback(); return true; } if (S.ready && tab !== 'today') { A.tab('today'); return true; } return false; };
+  window.Bot.start({ esc: esc, act: function (a, v) { var f = { till: A.till, time: A.timer, tools: A.tools, brk: A.brk, say: A.say }[a]; if (f) f(a === 'till' ? v : undefined); }, ctx: function () {
+    var own = !S.member, p = S.p || {}, all = own || p.month || p.book || p.pay; return { C: C, T: window.Tools, K: K, es: S.entries, ts: S.time, now: Date.now(), goal: own || p.today ? goalOf(now()) : 0, writer: own && !S.viewer, name: String((S.member ? p.w : K.writer) || '').trim(), see: { now: own || p.now, lines: own || p.today || all, all: all, pay: own || p.pay }, sess: sess(), look: look(), talk: talk(), avg: 0 };
+  } });
+  window.goBack = function () { if (window.Bot.close()) return true; if (!$('sheet').hidden) { close(); return true; } if (S.ready && tab === 'settings' && (setIn || find)) { A.setback(); return true; } if (S.ready && tab !== 'today') { A.tab('today'); return true; } return false; };
   function wanted() {
     var w = N.takeOpen(), c = /^join:([A-Z2-9]{12})$/.exec(w || '');
     if (c) { if (S.member || S.code || S.ready && !S.viewer) toast(S.member || S.viewer ? 'המכשיר הזה כבר מחובר' : 'זה הטלפון של הסופר. הקישור מיועד למי שצופה'); else sheet('<h2>להתחבר לסופר?</h2><p>המכשיר הזה יהיה מכשיר לצפייה, ויראה מה שהסופר בחר בשבילו.</p><button class="btn main" data-a="linkjoin" data-v="' + c[1] + '">להתחבר</button><button class="btn" data-a="close">ביטול</button>'); return true; }
@@ -1352,12 +1470,13 @@
       if ($('cardt')) $('cardt').textContent = d === 'again' ? 'נקלט. עכשיו מרימים, ומצמידים שוב.' : 'המספר של הכרטיס הזה מתחלף בכל פעם, ולכן הוא לא מתאים. נסה כרטיס אחר, או הצמד שוב.'; return;
     }
     if (ev === 'toast') return toast(d);
+    if (ev === 'folder') { refresh(); return d ? sheet('<h2>זו לא התיקייה של ווטסאפ</h2><p>כשהמסך נפתח הוא כבר עומד במקום הנכון, בתיקייה Media. לא נכנסים לתיקייה אחרת, ורק לוחצים למטה על "שימוש בתיקייה הזו".</p><button class="btn main" data-a="voicedir">לנסות שוב</button><button class="btn" data-a="close">סגירה</button>') : toast('מאושר. עכשיו אפשר לשמוע הקלטות בטאבלט'); }
     if (ev === 'wrist') { d = JSON.parse(d); if (wr) { wr.list = wr.list.filter(function (x) { if (x.a === d.a) { d.ok = d.ok || x.ok; d.n = d.n || x.n; } return x.a !== d.a; }).concat(d); wristList(); } return; }
     if (ev === 'wristend') { if (wr) { wr.on = false; wristList(); } return; }
     if (ev === 'wrists') { wrSay = ''; brVer++; load(); render(); return tab === 'settings' && setIn === 'brain' ? toast(d === 'ok' ? 'הנתונים מהשעון התקבלו' : WHY[d] || 'לא הצליח. מנסים שוב') : undefined; }
     if (ev === 'weather') { brVer++; load(); render(); return d ? toast('מזג האוויר לא התקבל. ננסה שוב כשיהיה אינטרנט') : undefined; }
     if (ev === 'nearfail' && (wr || wrSay)) { wr = null; wrSay = ''; render(); return sheet('<h2>השעון עוד לא חובר</h2><p>' + (WHY[d] || nearErr(d, 'bt')) + '</p>' + fixBtn(d) + '<button class="btn" data-a="wristfind">לנסות שוב</button><button class="btn plain" data-a="close">סגירה</button>'); }
-    if (ev === 'updating') { upd = /^\d+$/.test(d) ? 'מוריד… ' + d + '%' : UPD[d] || ''; if (d === 'found') load(); if ($('updbox')) $('updbox').innerHTML = updBox(); else if (upd) toast(upd); return; }
+    if (ev === 'updating') { upd = /^\d+$/.test(d) ? 'מוריד… ' + d + '%' : UPD[d] || ''; if (d === 'found') { load(); render(); } if (!updDraw() && upd) toast(upd); return; }
     if (ev === 'pushed') { refresh(); return d ? toast(d === 'flavor' ? 'במכשיר השני מותקנת הגרסה המלאה וכאן הקלה. מתחברים לרגע לאינטרנט, ולוחצים שוב' : 'לא הצליח. מנסים שוב') : undefined; }
     if (ev === 'backed') { refresh(); return toast(d ? 'הגיבוי לא נשמר. מנסים תיקייה אחרת' : 'הגיבוי נשמר'); }
     if (ev === 'restored') { refresh(); return toast(d ? 'השחזור לא הצליח. שום דבר לא השתנה' : S.ready ? 'השחזור הסתיים' : 'השחזור הסתיים. עכשיו בוחרים מה המכשיר הזה'); }
@@ -1401,7 +1520,7 @@
     wanted();
   };
   setInterval(function () { if ((K.run || S.member) && $('sheet').hidden && !document.hidden) render(); }, 10000);
-  setInterval(flow, 1000);
+  setInterval(flow, 1000); setInterval(dusk, 60000);
   setInterval(function () { if (talk()) N.msgs(0); }, 6000);
   load(); last = raw; render(); if (wanted()) $('intro').style.display = 'none'; else window.Scene.intro();
 })();

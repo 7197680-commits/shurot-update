@@ -2,7 +2,7 @@
    הרעיון: כל קטע כתיבה הוא מדידה אחת של הקצב. מודל אחד מפרק את כולן יחד לגורמים (שעה, רצף, שינה, חום, דיו, דופק…),
    כדי שלא נייחס לשעה מה שבעצם שייך לשינה. לכל גורם יש עוצמה משלו שנלמדת מהנתונים: גורם שלא משפיע נדחק לאפס.
    לכל יום יש גם סטייה משלו, ולכן עשרים שורות באותו בוקר לא נחשבות לעשרים הוכחות על השינה של אותו לילה.
-   B = מה שהטלפון אסף (Body.java): { 'YYYY-MM-DD': { s: {a, z, m, d, r, w} שינה (מתי נרדם, מתי קם, דקות), st: צעדים, hr: [24], sr: [24] עומס, wx: {t, h, c: [24]}, rows: [[כתיבה, שניות, לפי השעון, דקה ביום]], rw: מה כתב }, _care: { id: [מתי נעשה] }, _mind: מה הוא חוקר (asks.js) }. התשובות לשאלות: q: {מזהה: [מתי, ערך 0 עד 1]} בתוך היום */
+   B = מה שהטלפון אסף (Body.java): { 'YYYY-MM-DD': { s: {a, z, m, d, r, w} שינה (מתי נרדם, מתי קם, דקות), st: צעדים, hr: [24], sr: [24] עומס, wx: {t, h, c: [24]}, rows: [[כתיבה, שניות, לפי השעון, דקה ביום]], rw: מה כתב }, _care: { id: [מתי נעשה] }, _mind: מה הוא חוקר (asks.js), _wish: מה חסר לו }. eye בתוך היום: מה שהמצלמה מדדה על כל שורה [[סוף, התחלה, כיוון המצלמה, מדידות (eye-more.js)]]. התשובות לשאלות: q: {מזהה: [מתי, ערך 0 עד 1]} בתוך היום */
 (function (root) {
   'use strict';
   var C = root.Core || module.require('./core.js').Core, Q = root.Asks || module.require('./asks.js').Asks, MIN = 6e4, H = 36e5, DAY = 864e5, BACK = 150, GAP = 5;
@@ -14,10 +14,10 @@
 
   /* ---- מדידות ----
      מדידה: { day, work, y: לוגריתם של שורות לשעה, w: משקל (רבעי שעה), m: דקות, pts: [{t, into: דקות ברצף, done: דקות שנכתבו היום}] } */
-  function fromRows(day, r, work) {
+  function fromRows(day, r, work, eye) {
     var base = mid(day), typical = med(r.filter(function (x) { return !x[2] && x[1] > 0; }).map(function (x) { return x[1]; })), out = [], streak = 0, done = 0, last = -1e9, cur = null;
     if (!typical) return out;
-    function flush() { if (cur && cur.n >= 2 && cur.sec >= 240) out.push({ day: day, work: work, y: Math.log(cur.n * 3600 / cur.sec), w: Math.min(3, cur.sec / 900), m: cur.sec / 60, pts: [{ t: cur.a + (cur.b - cur.a) / 2, into: cur.into + (cur.b - cur.a) / 2 / MIN, done: cur.done + cur.sec / 120 }] }); cur = null; }
+    function flush() { if (cur && cur.n >= 2 && cur.sec >= 240) out.push({ day: day, work: work, y: Math.log(cur.n * 3600 / cur.sec), w: Math.min(3, cur.sec / 900), m: cur.sec / 60, pts: [{ t: cur.a + (cur.b - cur.a) / 2, into: cur.into + (cur.b - cur.a) / 2 / MIN, done: cur.done + cur.sec / 120, cam: seenIn(eye, cur.a, cur.b) }] }); cur = null; }
     r.slice().sort(function (a, b) { return a[3] - b[3]; }).forEach(function (x) {
       var end = base + x[3] * MIN, m = x[1] / 60, start = end - m * MIN;
       if (start - last > GAP * MIN) { flush(); streak = start; }
@@ -49,13 +49,26 @@
     });
     return out;
   }
-  function observe(es, ts, K, B, today) {
+  /* ---- המצלמה ----
+     מה שמתאר איך הוא יושב, איפה הקלף ומה האור נכנס לחישוב כגורם רגיל. מה שהיד עושה (טבילות, חזרות, עצירות) הוא חלק מהמהירות עצמה:
+     אם הוא היה נכנס לחישוב הוא היה בולע את ההשפעה של השעה ושל השינה. לכן הוא נבדק בנפרד, ב-habits */
+  var CAMS = ['ang', 'py', 'skew', 'lt', 'sh', 'ik', 'hs'], FIXED = ['py', 'lt', 'hs'];
+  function films(B, from, to) {
+    var by = {}, all = [], g = {}, base = {}; Object.keys(B).sort().forEach(function (k) { if (k < from || k > to || k.charAt(0) === '_' || !B[k].eye) return; B[k].eye.forEach(function (r) { var f = r[3]; if (!f || !(f.ob >= .5) || !(r[0] > r[1])) return; r = { day: k, u: r[0], sec: (r[0] - r[1]) / 1000, s: r[2], f: Object.assign({}, f) }; all.push(r); (by[k] = by[k] || []).push(r); }); });
+    // הגובה, האור והגודל תלויים באיפה המצלמה עומדת: אחרי שהזיזו אותה משווים לחציון של אותו מקום
+    FIXED.forEach(function (q) { g = {}; all.forEach(function (r) { if (ok(r.f[q])) (g[r.s] = g[r.s] || []).push(r.f[q]); }); base = med(all.map(function (r) { return r.f[q]; }).filter(ok)); Object.keys(g).forEach(function (k) { g[k] = med(g[k]); }); all.forEach(function (r) { if (ok(r.f[q])) r.f[q] += base - g[r.s]; }); });
+    return { all: all, by: by };
+  }
+  function seenIn(eye, a, b) {
+    var o = null; (eye || []).forEach(function (r) { if (r.u <= a || r.u > b + 90000) return; CAMS.forEach(function (q) { if (!ok(r.f[q])) return; o = o || {}; (o[q] = o[q] || []).push(r.f[q]); }); }); if (o) Object.keys(o).forEach(function (q) { o[q] = o[q].reduce(function (x, y) { return x + y; }, 0) / o[q].length; }); return o;
+  }
+  function observe(es, ts, K, B, today, F) {
     var from = C.shift(today, -BACK), days = {}, byE = {}, byT = {}, out = [], g = {};
     es.forEach(function (e) { if (e.day >= from && e.day <= today) { (byE[e.day] = byE[e.day] || []).push(e); days[e.day] = 1; } });
     ts.forEach(function (e) { if (e.day >= from && e.day <= today) { (byT[e.day] = byT[e.day] || []).push(e); days[e.day] = 1; } });
     Object.keys(B).forEach(function (k) { if (k >= from && k <= today && B[k].rows) days[k] = 1; });
     Object.keys(days).sort().forEach(function (k) {
-      var r = B[k] && B[k].rows, a = r && r.length >= 3 ? fromRows(k, r, B[k].rw || K.cur) : [];
+      var r = B[k] && B[k].rows, a = r && r.length >= 3 ? fromRows(k, r, B[k].rw || K.cur, F && F.by[k]) : [];
       if (!a.length) K.works.forEach(function (w) { a = a.concat(fromClock(k, byE[k] || [], byT[k] || [], w.id)); });
       out = out.concat(a);
     });
@@ -83,6 +96,7 @@
     if (x.t) { v.heat = x.t[h]; v.damp = x.h && x.h[h]; v.cloud = x.c && x.c[h]; }
     v.ink = since(E.ink.drip, t, 14 * DAY); v.open = since(E.ink.open, t, 60 * DAY); if (ok(v.open)) v.open /= 24;
     if (b.hr && b.hr[h] > 0) v.pulse = b.hr[h]; if (b.sr && b.sr[h] > 0) v.stress = b.sr[h]; if (y.st) v.steps = y.st;
+    if (p.cam) CAMS.forEach(function (q) { if (ok(p.cam[q])) v[q] = p.cam[q]; });
     if (E.asks.length) { var z = E.B[C.shift(k, 1)] || {}; E.asks.forEach(function (q) { var a = b.q && b.q[q.id]; if (q.s) { if (!a || a[0] + 10 * MIN < t) a = z.q && z.q[q.id]; if (!a || a[0] + 10 * MIN < t || a[0] - t > 5 * H) return; } else if (!a || q.from && h < q.from) return; v[q.id] = a[1]; }); }
     return v;
   }
@@ -106,9 +120,14 @@
     { id: 'day', n: 7, day: true, f: function (v) { return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return i === v.day ? 1 : 0; }); } },
     { id: 'trend', n: 1, day: true, f: function (v) { return [-Math.max(0, v.ago) / 30]; } }
   ];
+  /* גורמי המצלמה: מול החציון שלו, ובסולם שלו. לזווית ולגובה יכול להיות אמצע טוב, ולכן גם ריבוע */
+  var SCALE = { ang: 12, py: .2, skew: 2, lt: 30, sh: 12, ik: .08, hs: 5 };
+  function camera(q, m) { var two = q === 'ang' || q === 'py'; return { id: q, n: two ? 2 : 1, day: true, cam: true, f: function (v) { if (!ok(v[q])) return null; var x = clamp((v[q] - m) / SCALE[q], -3, 3); return two ? [x, x * x] : [x]; } }; }
+  /* רק מה שנמדד בחמישה ימים לפחות ובאמת השתנה */
+  function cams(obs) { return CAMS.map(function (q) { var ds = {}, a = []; obs.forEach(function (o) { var c = o.pts[0].cam; if (c && ok(c[q])) { ds[o.day] = 1; a.push(c[q]); } }); return Object.keys(ds).length >= NEED && pct(a, .9) - pct(a, .1) > SCALE[q] * .15 ? camera(q, med(a)) : null; }).filter(Boolean); }
   var G, P; function use(l) { G = l; P = 0; G.forEach(function (g) { g.at = P; P += g.n; }); }
   /* הגורמים הקבועים ועוד מה שהוא שאל עליו */
-  function shape(E) { use(FIX.concat(E.asks.map(function (q) { return { id: q.id, n: 1, day: !q.s, ask: true, f: function (v) { return ok(v[q.id]) ? [v[q.id]] : null; } }; }))); }
+  function shape(E) { use(FIX.concat(E.cams || [], E.asks.map(function (q) { return { id: q.id, n: 1, day: !q.s, ask: true, f: function (v) { return ok(v[q.id]) ? [v[q.id]] : null; } }; }))); }
   use(FIX);
   function group(id) { return G.filter(function (g) { return g.id === id; })[0]; }
   /* שורת המספרים של רגע אחד. NaN = לא נמדד */
@@ -123,7 +142,17 @@
     for (i = 0; i < n; i++) for (j = 0; j <= i; j++) { s = 0; for (k = i; k < n; k++) s += R[k][i] * R[k][j]; I[i][j] = I[j][i] = s; } return I;
   }
   var ASK = .0064; // תשובה לשאלה: מצפים מראש להשפעה של עד 8% בערך. זה גודל קבוע, כי ממספר אחד אי אפשר ללמוד כמה הוא חזק
+  /* לימוד בשני סיבובים: אחרי הראשון, מדידה שרחוקה מאוד ממה שצפוי (קם באמצע, שורות שלא נרשמו) מקבלת פחות משקל, וכך טעות רישום לא נראית כמו השפעה */
   function fit(obs, E) {
+    var M = solve(obs, E), it, n = 0, o2; for (it = 0; it < 2; it++) {
+      var ds = {}, r = obs.map(function (o) { var m = 0; o.pts.forEach(function (q) { m += effect(M, lookAt(E, q)).m / o.pts.length; }); return o.y - M.base[o.work] - m; }), s; n = 0;
+      obs.forEach(function (o, i) { (ds[o.day] = ds[o.day] || []).push(r[i]); }); Object.keys(ds).forEach(function (k) { ds[k] = ds[k].length > 2 ? med(ds[k]) : 0; });
+      r = r.map(function (x, i) { return (x - ds[obs[i].day]) * Math.sqrt(obs[i].w); }); s = 1.4826 * med(r.map(Math.abs)); if (!(s > 0)) return M;
+      o2 = obs.map(function (o, i) { var z = Math.abs(r[i]) / s; if (z <= CUT) return o; n++; return Object.assign({}, o, { w: o.w * (CUT / z) * (CUT / z) }); }); if (!n) return M; M = solve(o2, E);
+    } return M;
+  }
+  var CUT = 3;
+  function solve(obs, E) {
     var works = {}, X, y = [], i, j, k, it, n = obs.length, mean = new Float64Array(P), sw = new Float64Array(P);
     obs.forEach(function (o) { var w = works[o.work] = works[o.work] || { s: 0, w: 0 }; w.s += o.y * o.w; w.w += o.w; });
     Object.keys(works).forEach(function (q) { works[q] = works[q].s / works[q].w; });
@@ -159,9 +188,9 @@
   /* ---- מה למדנו ---- */
   var NEED = 5;
   function learn(es, ts, K, B, now) {
-    B = B || {}; var today = C.key(new Date(now)), obs = observe(es, ts, K, B, today), days = {}, E = env(K, B, now), M; obs.forEach(function (o) { days[o.day] = 1; });
-    var R = { days: Object.keys(days).length, need: NEED, obs: obs.length, ready: false, K: K, B: B, E: E, now: now, today: today }; if (R.days < NEED || obs.length < 8) return R;
-    shape(E); R.G = G; M = R.M = fit(obs, E); R.ready = true; R.over = over(M, obs); R.free = free(obs); R.rest = rest(M, obs, K); R.test = test(obs, E); R.list = factors(M, obs, R); return R;
+    B = B || {}; var today = C.key(new Date(now)), F = films(B, C.shift(today, -BACK), today), obs = observe(es, ts, K, B, today, F), days = {}, E = env(K, B, now), M; obs.forEach(function (o) { days[o.day] = 1; });
+    var R = { days: Object.keys(days).length, need: NEED, obs: obs.length, ready: false, K: K, B: B, E: E, now: now, today: today, cam: { rows: F.all.length, days: Object.keys(F.by).length }, film: F }; R.habits = habits(F); R.wish = wish(R); if (R.days < NEED || obs.length < 8) return R;
+    E.cams = cams(obs); shape(E); R.G = G; M = R.M = fit(obs, E); R.ready = true; R.over = over(M, obs); R.free = free(obs); R.rest = rest(M, obs, K); R.test = test(obs, E); R.list = factors(M, obs, R); R.wish = wish(R); return R;
   }
   /* כמה כל יום יצא מעל או מתחת למה שהיה צפוי, אחרי כל הגורמים הידועים */
   function over(M, obs) {
@@ -193,7 +222,7 @@
      say: sure = ברור, maybe = מסתמן, none = נבדק ולא נראית השפעה, few = חסרות מדידות */
   function factors(M, obs, R) {
     var all = [], out = [], base = { hour: 12, into: 20, done: 1, day: 0, ago: 0 }; obs.forEach(function (o) { var p = o.pts[Math.floor(o.pts.length / 2)], v = lookAt(M.E, p); v.k = o.day; all.push(v); });
-    ['hour', 'into', 'done', 'sleep', 'deep', 'heat', 'damp', 'cloud', 'ink', 'open', 'pulse', 'stress', 'steps', 'day'].forEach(function (id) {
+    ['hour', 'into', 'done', 'sleep', 'deep', 'heat', 'damp', 'cloud', 'ink', 'open', 'pulse', 'stress', 'steps', 'day'].concat((M.E.cams || []).map(function (g) { return g.id; })).forEach(function (id) {
       var h = {}, a, x, y, d, vals, k, r = { id: id }, hrs; all.forEach(function (v) { if (ok(v[id])) h[v.k] = 1; }); r.days = Object.keys(h).length; vals = all.map(function (v) { return v[id]; }).filter(ok);
       if (id === 'hour') { hrs = R.free.week.map(function (q) { return { h: q, e: profile(M, q) }; }).sort(function (p, q) { return q.e.m - p.e.m; }); if (hrs.length < 2) return out.push(Object.assign(r, { say: 'few' })); r.a = hrs[hrs.length - 1].h; r.b = hrs[0].h; d = diff(M, hour(M, r.b), hour(M, r.a), ['hour', 'wake']); }
       else if (id === 'day') { a = [0, 1, 2, 3, 4, 5, 6].filter(function (q) { var z = {}; all.forEach(function (v) { if (v.day === q) z[v.k] = 1; }); return Object.keys(z).length >= 3; }).map(function (q) { return { q: q, m: effect(M, Object.assign({}, base, { day: q }), ['day']).m }; }).sort(function (p, q) { return q.m - p.m; }); if (a.length < 2) return out.push(Object.assign(r, { say: 'few' })); r.a = a[a.length - 1].q; r.b = a[0].q; d = diff(M, Object.assign({}, base, { day: r.b }), Object.assign({}, base, { day: r.a }), ['day']); }
@@ -209,6 +238,35 @@
       r.say = r.days < 8 || l < 3 || u < 3 ? 'few' : Math.abs(r.pct) >= 2 && r.z >= 2.8 ? 'sure' : Math.abs(r.pct) >= 2 && r.z >= 1.9 ? 'maybe' : r.z < 1.9 && r.days >= 12 && (Math.abs(d.m) + d.sd < .08 || r.days >= 45) ? 'none' : 'few'; out.push(r); // 'אין' רק כשנמדד מספיק מדויק
     });
     var rank = { sure: 0, maybe: 1, none: 2, few: 3 }; return out.sort(function (p, q) { return rank[p.say] - rank[q.say] || Math.abs(q.pct || 0) - Math.abs(p.pct || 0); });
+  }
+  /* ---- מה היד עושה בשורות מהירות ואיטיות ----
+     משווים כל שורה רק לשורות אחרות מאותו יום, וכל יום הוא מדידה אחת. pct: כמה הזמן של השורה שונה בין מעט להרבה (שלילי = איטי יותר) */
+  var HABIT = ['dip', 'dl', 'stop', 'mx', 'bk', 'sx', 'sy', 'st', 'cv', 'h2', 'gp', 'mv', 'fx', 'as', 'th', 'en'];
+  function habits(F) {
+    var t = med(F.all.map(function (r) { return r.sec; })), rows = F.all.filter(function (r) { return r.sec > t * .3 && r.sec < t * 3; }); if (!rows.length) return [];
+    return HABIT.map(function (q) {
+      var ds = {}, a = [], D, n = 0, xx = 0, xy = 0, b, m = 0, r = { id: q }, lo, hi; rows.forEach(function (x) { if (!ok(x.f[q])) return; (ds[x.day] = ds[x.day] || []).push([x.f[q], -Math.log(x.sec)]); a.push(x.f[q]); }); D = Object.keys(ds).filter(function (k) { return ds[k].length >= 3; }); r.days = D.length; r.n = a.length;
+      if (D.length < NEED || a.length < 40) return Object.assign(r, { say: 'few' }); r.a = pct(a, .1); r.b = pct(a, .9); r.mid = med(a); if (r.a === r.b) return Object.assign(r, { say: 'none', pct: 0 });
+      D.forEach(function (k) { var l = ds[k], mx = 0, my = 0; l.forEach(function (p) { mx += p[0] / l.length; my += p[1] / l.length; }); ds[k] = l.map(function (p) { return [p[0] - mx, p[1] - my]; }); ds[k].forEach(function (p) { xx += p[0] * p[0]; xy += p[0] * p[1]; n++; }); }); if (!xx) return Object.assign(r, { say: 'none', pct: 0 }); b = xy / xx;
+      D.forEach(function (k) { var s = 0; ds[k].forEach(function (p) { s += p[0] * (p[1] - b * p[0]); }); m += s * s; }); lo = Math.sqrt(m * D.length / (D.length - 1)) / xx; hi = b * (r.b - r.a); r.pct = percent(hi); r.z = Math.abs(b) / (lo || 1e-9);
+      r.say = Math.abs(r.pct) < 3 ? 'none' : r.z >= 3.8 && D.length >= 8 ? 'sure' : r.z >= 2.8 ? 'maybe' : 'none'; return r;
+    });
+  }
+  /* ---- מה חסר לו ---- רשימה שנשמרת בטלפון ובגיבוי, כדי שבגרסה הבאה יוסיפו בדיוק את מה שעוזר. id, n: כמה, w: חשיבות */
+  function wish(R) {
+    var o = [], B = R.B, F = R.film, n = F.all.length, D = Object.keys(B).filter(function (k) { return k.charAt(0) !== '_' && k >= C.shift(R.today, -45); }), has = function (f) { return D.filter(function (k) { return f(B[k]); }).length; }, add = function (id, w, x) { o.push(Object.assign({ id: id, w: w }, x)); }, part = function (f) { return n ? F.all.filter(f).length / n : 0; }, day, ds, every = 0, dim = 0;
+    Object.keys(B).forEach(function (k) { if (k.charAt(0) !== '_') (B[k].eye || []).forEach(function (r) { every++; if (r[3] && !(r[3].ob >= .5)) dim++; }); });
+    if (has(function (d) { return d.rows; }) < NEED) add('rows', 9); if (has(function (d) { return d.s; }) < NEED) add('sleep', 8); if (has(function (d) { return d.wx; }) < NEED) add('wx', 5); if (!R.E.ink.drip.length && !R.E.ink.open.length) add('ink', 5);
+    if (R.cam.days < 10) add('cam', 7, { n: R.cam.days }); else {
+      ['ang', 'py', 'lt'].forEach(function (q) { var a = F.all.map(function (r) { return r.f[q]; }).filter(ok); if (a.length > 40 && pct(a, .9) - pct(a, .1) < SCALE[q] * .4) add('same_' + q, 3); });
+    }
+    if (n >= 20) { if (part(function (r) { return !ok(r.f.ang); }) > .5) add('ang', 7, { n: Math.round(part(function (r) { return !ok(r.f.ang); }) * 100) }); if (part(function (r) { return r.f.hq < .85; }) > .3) add('hand', 6, { n: Math.round(part(function (r) { return r.f.hq < .85; }) * 100) }); if (med(F.all.map(function (r) { return r.f.hz || 0; })) < 2) add('slow', 5); }
+    if (every >= 20 && dim / every > .3) add('hidden', 6, { n: Math.round(dim / every * 100) });
+    if (R.ready) { // כמה מההבדלים בין הימים ובין השורות עוד בלי הסבר, ובאילו ימים
+      day = percent(Math.sqrt(R.M.t2)); ds = R.over.filter(function (d) { return Math.abs(d.pct) >= 6 && Math.abs(d.m) > 1.6 * d.sd; }).sort(function (a, b) { return Math.abs(b.m) - Math.abs(a.m); }).slice(0, 8).map(function (d) { return [d.day, d.pct]; });
+      if (day >= 4 || ds.length) add('days', 8, { n: day, days: ds }); if (percent(Math.sqrt(R.M.s2)) >= 8) add('letters', 6, { n: percent(Math.sqrt(R.M.s2)) });
+    }
+    if (n >= 20) { add('nib', 4); add('fast', 3); } return o.sort(function (a, b) { return b.w - a.w; });
   }
   /* כמה לא בטוחה ההשפעה של תשובה אחת, כשכל יום שנענה נחשב למדידה אחת ולא לכמה: בכתיבה אחת יש גם דברים שעוד לא שאלנו עליהם */
   function spread(M, obs, id) {
@@ -251,5 +309,5 @@
   function blocks(R, want) {
     var f = function (m) { return C.two(Math.floor(m / 60)) + ':' + C.two(m % 60); }, o = []; [['week', [0, 1, 2, 3, 4], want.week], ['fri', [5], want.fri], ['motz', [6], want.motz]].forEach(function (x) { if (x[2] > 0) plan(R, R.today, x[2], { usual: true, type: x[0] }).blocks.forEach(function (b) { o.push({ d: x[1], from: f(b.a), to: f(Math.min(1439, b.b)) }); }); }); return o.sort(function (a, b) { return a.from < b.from ? -1 : 1; });
   }
-  root.Brain = { learn: learn, plan: plan, body: body, profile: profile, blocks: blocks, tryHour: tryHour, percent: percent, observe: observe, type: type, NEED: NEED };
+  root.Brain = { learn: learn, plan: plan, body: body, profile: profile, blocks: blocks, tryHour: tryHour, percent: percent, observe: observe, films: films, CAMS: CAMS, type: type, NEED: NEED };
 })(typeof window === 'undefined' ? module.exports : window);
