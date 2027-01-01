@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2148">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="../sofer/icon.svg">
+<link rel="apple-touch-icon" href="../sofer/icon.png">
+<title>הסופרים שלי</title>
+<style>
+@font-face{font-family:Heebo;src:url(../sofer/heebo.ttf);font-weight:100 900}
+:root{--ink:#0F2148;--soft:#4A5A7D;--line:#D5DEED;--paper:#EEF3FB;--gold:#B97A00;--red:#8F2928;--green:#1F6B45}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 Heebo,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 150px}
+h1{font-size:32px;line-height:1.2;margin:0 0 14px;font-weight:800;overflow-wrap:anywhere}h2{font-size:21px;margin:0 0 10px;font-weight:800}p{margin:0 0 12px}.soft{color:var(--soft)}
+.card{background:#fff;border-radius:18px;padding:18px;margin-top:14px}
+label{display:block;font-weight:600;margin:14px 0 6px}.card>label:first-child{margin-top:0}
+input,textarea{width:100%;min-height:52px;border:2px solid #9AABC9;border-radius:12px;padding:10px 14px;font:500 17px Heebo,Arial,sans-serif;color:inherit;background:#fff}textarea{min-height:130px;resize:vertical}input:focus,textarea:focus{border-color:var(--ink)}
+input.ltr{direction:ltr;text-align:right}label.chk{display:flex;gap:10px;align-items:center;min-height:48px}label.chk input{width:24px;min-height:24px;height:24px;flex:none}
+button,a.b{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:6px 16px;border:2px solid var(--ink);border-radius:12px;background:transparent;color:inherit;font:600 16px/1.25 Heebo,Arial,sans-serif;cursor:pointer;text-decoration:none;text-align:center}
+.m{background:var(--ink)!important;color:#fff!important}.r{border-color:var(--red);color:var(--red)}button:disabled{opacity:.45}:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row+.row{margin-top:8px}.g{flex:1 1 130px}.sq{width:48px;padding:0;font-size:22px}.num{font-weight:800;font-size:20px;min-width:30px;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tiles button{display:block;border:0;background:#fff;border-radius:18px;padding:14px 16px;text-align:right;font-size:16px;color:var(--soft)}.tiles b{display:block;font-size:38px;line-height:1.1;color:var(--ink);font-weight:800}.tiles .hot b{color:var(--red)}
+.item{display:flex;width:100%;gap:12px;align-items:center;justify-content:space-between;border:0;background:#fff;border-radius:16px;padding:14px 16px;margin-top:10px;text-align:right}.item>span:first-child{min-width:0}.item b{display:block;font-size:19px;overflow-wrap:anywhere}.item small{display:block;font-size:16px;font-weight:400;color:var(--soft)}
+.tag{flex:none;font-weight:700;font-size:16px;border-radius:999px;padding:3px 12px;background:#E3E9F4}.tag.ok{background:#DDF0E5;color:var(--green)}.tag.wait{background:#FBEBC8;color:#6B4700}.tag.bad{background:#F8DEDD;color:var(--red)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px}.chips button{flex:none;border-radius:999px;border-color:#9AABC9}.chips [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+ul{list-style:none;margin:0;padding:0}li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}li:first-child{border-top:0}li small{display:block;color:var(--soft);font-size:16px}
+nav{position:fixed;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:3}nav button{flex:1;max-width:200px;border:0;border-radius:12px}nav [aria-current=page]{background:#E3E9F4;font-weight:800}
+#say{position:fixed;inset:16px 16px auto;max-width:560px;margin:auto;background:var(--ink);color:#fff;border-radius:14px;padding:13px 18px;font-weight:600;text-align:center;z-index:4}#say:empty{display:none}#say.bad{background:var(--red)}
+.code{font:800 22px/1.3 Heebo,monospace;direction:ltr;text-align:center;letter-spacing:1px;background:var(--paper);border-radius:12px;padding:14px 6px;margin:12px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+.save{position:sticky;bottom:72px;padding:10px 0;background:var(--paper)}.save button{width:100%}
+@media(min-width:760px){.tiles{grid-template-columns:repeat(4,1fr)}main{padding-top:36px}}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<div id="say" role="status"></div>
+<nav id="nav" aria-label="ניווט ראשי" hidden></nav>
+<script>
+(function () {
+  'use strict';
+  var URL_ = 'https://hrzlicmxhoswiobkupnl.supabase.co', KEY = 'sb_publishable_xM134oFR77dSm_3XiGFAig_Php2355f', DAY = 864e5, $ = function (i) { return document.getElementById(i); }, key = '', list = [], busy = false, sure = '', view = 'today', cur = 0, filter = 'all', q = '', given = null, timer;
+  var h0 = /^#([0-9a-f]{48})$/.exec(location.hash); try { if (h0) localStorage.setItem('manage.key', h0[1]); key = h0 ? h0[1] : localStorage.getItem('manage.key') || ''; } catch (e) { key = h0 ? h0[1] : ''; }
+  if (h0) history.replaceState(null, '', location.pathname); // המפתח לא נשאר בשורת הכתובת
+  /* כל טקסט נכנס כטקסט בלבד, אף פעם לא כ-HTML */
+  function h(t, o) { var e = document.createElement(t), k; for (k in o || {}) if (k === 'on') e.onclick = o[k]; else if (k === 'cls') e.className = o[k]; else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = o[k]; else e.setAttribute(k, o[k]); [].slice.call(arguments, 2).forEach(function add(c) { if (Array.isArray(c)) c.forEach(add); else if (c !== null && c !== undefined && c !== '' && c !== false) e.appendChild(c.nodeType ? c : document.createTextNode(c)); }); return e; }
+  function btn(t, cls, on, o) { return h('button', Object.assign({ type: 'button', cls: cls || '', on: on }, o), t); }
+  function card() { return h.apply(null, ['section', { cls: 'card' }].concat([].slice.call(arguments))); }
+  function row() { return h.apply(null, ['div', { cls: 'row' }].concat([].slice.call(arguments))); }
+  function say(t, bad) { clearTimeout(timer); $('say').textContent = t || ''; $('say').className = bad ? 'bad' : ''; if (t && !bad) timer = setTimeout(function () { say(''); }, 4000); else if (t) timer = setTimeout(function () { say(''); }, 8000); }
+  function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function today() { return iso(new Date()); }
+  function date(s) { if (!s) return ''; var t = today(); if (s === t) return 'היום'; if (s === iso(new Date(Date.now() + DAY))) return 'מחר'; return new Date(s + 'T12:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: s.slice(0, 4) === t.slice(0, 4) ? undefined : 'numeric' }); }
+  function when(t) { var d = Math.floor((Date.now() - t) / 6e4); return d < 15 ? 'עכשיו' : d < 60 ? 'לפני ' + d + ' דקות' : d < 120 ? 'לפני שעה' : d < 1440 ? 'לפני ' + Math.floor(d / 60) + ' שעות' : d < 2880 ? 'אתמול' : d < 43200 ? 'לפני ' + Math.floor(d / 1440) + ' ימים' : new Date(t).toLocaleDateString('he-IL'); }
+
+  /* ---- מה יודעים על כל סופר ---- */
+  function late(l) { return !l.blocked && !!l.paid && l.paid < today(); }
+  function seen(l) { return Math.max.apply(null, [0].concat(l.devs.filter(function (d) { return d.kind !== 'pc'; }).map(function (d) { return d.seen; }))); }
+  function quiet(l) { var s = seen(l); return !l.blocked && s > 0 && Date.now() - s > 14 * DAY; }
+  function due(l) { return !!l.next && l.next <= today(); }
+  function status(l) { return l.blocked ? ['חסום', 'bad'] : late(l) && l.strict ? ['נסגר, התשלום עבר', 'bad'] : late(l) ? ['התשלום עבר', 'bad'] : !l.devs.length ? ['עוד לא הפעיל', 'wait'] : quiet(l) ? ['לא נכנס', 'wait'] : ['פעיל', 'ok']; }
+  var FILTERS = { all: ['כולם', function () { return true; }], on: ['פעילים', function (l) { return !l.blocked && !(late(l) && l.strict) && l.devs.length > 0; }], wait: ['עוד לא הפעילו', function (l) { return !l.blocked && !l.devs.length; }], due: ['לחזור אליהם', due], late: ['התשלום עבר', late], quiet: ['לא נכנסו שבועיים', quiet], off: ['חסומים', function (l) { return l.blocked; }] };
+  function pick(f) { return list.filter(FILTERS[f][1]); }
+  function one() { return list.filter(function (l) { return l.id === cur; })[0]; }
+
+  /* ---- וואטסאפ ומייל: נפתחים אצלך עם הנמען והטקסט מוכנים ---- */
+  function intl(p) { p = String(p || '').replace(/[^\d+]/g, ''); if (p.indexOf('+') === 0) return p.slice(1); if (p.indexOf('00') === 0) return p.slice(2); return p.charAt(0) === '0' ? '972' + p.slice(1) : p; }
+  function wa(l, t) { return 'https://wa.me/' + intl(l.phone) + '?text=' + encodeURIComponent(t); }
+  function touch() { return matchMedia('(pointer:coarse)').matches; }
+  function mail(to, bcc, sub, t) { var e = encodeURIComponent; return touch() ? 'mailto:' + to.split(',').map(e).join(',').replace(/%40/g, '@') + '?' + (bcc ? 'bcc=' + e(bcc) + '&' : '') + 'subject=' + e(sub) + '&body=' + e(t.replace(/\n/g, '\r\n')) : 'https://mail.google.com/mail/?view=cm&fs=1&to=' + e(to) + (bcc ? '&bcc=' + e(bcc) : '') + '&su=' + e(sub) + '&body=' + e(t); }
+  function go(u) { if (/^mailto:/.test(u)) location.href = u; else window.open(u, '_blank', 'noopener'); }
+  function link(l) { return new URL('../sofer/', location.href).href + '#k=' + l.code; }
+  function code4(c) { return c.replace(/(.{4})(?=.)/g, '$1-'); }
+  var TEXTS = {
+    access: ['קישור כניסה', 'הכניסה האישית שלך למעקב שורות', 'שלום {שם}, זו הכניסה האישית שלך ל"מעקב שורות":\n{קישור}\n\nפותחים את הקישור ולוחצים "להפעיל במכשיר הזה". באפליקציה מקלידים את הקוד: {קוד}\n\nהכניסה שייכת רק לך, ועובדת בעד {מכשירים}.'],
+    pay: ['תזכורת תשלום', 'תשלום על מעקב שורות', 'שלום {שם}, רציתי להזכיר את התשלום על "מעקב שורות".\n{תשלום}\n\nבהצלחה בכתיבה!'],
+    ask: ['מה שלומך', 'איך הולך עם מעקב שורות?', 'שלום {שם}, איך הולך עם "מעקב שורות"? אם משהו לא ברור או חסר לך, אשמח לשמוע.\n\nבהצלחה בכתיבה!'],
+    news: ['עדכון חדש', 'עדכון במעקב שורות', 'שלום {שם}, יש עדכון חדש ב"מעקב שורות".\nמה חדש: \n\nבהצלחה בכתיבה!'],
+    free: ['הודעה חופשית', '', 'שלום {שם}, ']
+  };
+  function fill(t, l) { var pay = [l.price ? 'הסכום: ' + Number(l.price) + ' ש"ח.' : '', l.paid ? 'שולם עד: ' + date(l.paid) + '.' : ''].filter(Boolean).join(' '); var o = { 'שם': l.name, 'קישור': link(l), 'קוד': code4(l.code), 'מכשירים': l.max === 1 ? 'מכשיר אחד' : l.max + ' מכשירים', 'תשלום': pay }; return t.replace(/\{([^}]+)\}/g, function (m, k) { return k in o ? o[k] : m; }).replace(/\n{3,}/g, '\n\n'); }
+
+  var WHY = { name: 'צריך לכתוב שם', full: 'כל המכשירים שמותר לו כבר בשימוש. מסירים מכשיר או מגדילים את המספר.', blocked: 'הסופר חסום. קודם פותחים אותו שוב.', expired: 'התשלום עבר והגישה נסגרה. קודם מעדכנים את התאריך.', num: 'המספר הוא בין 10000 ל-75535', gone: 'הסופר הזה כבר לא ברשימה' };
+  function act(what, id, data, done, then) {
+    if (busy) return; busy = true; sure = '';
+    fetch(URL_ + '/rest/v1/rpc/lic_admin', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, referrerPolicy: 'no-referrer', body: JSON.stringify({ p_key: key, p_do: what, p_id: id || null, p_data: data || {} }) }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (r) {
+      busy = false; if (r.error === 'refused') { $('nav').hidden = true; return shut(); } if (r.error) return say(WHY[r.error] || 'זה לא הצליח', true); list = r.list; if (then) then(r); draw(); if (done) say(done);
+    }, function () { busy = false; say('אין חיבור. מנסים שוב עוד רגע.', true); if (!list.length && what === 'list') $('main').replaceChildren(h('h1', {}, 'הסופרים שלי'), btn('לנסות שוב', 'm', function () { act('list'); })); });
+  }
+  function shut() { $('main').replaceChildren(h('h1', {}, 'הסופרים שלי'), h('p', {}, 'הדף הזה נפתח רק מהקישור הפרטי שלך.')); }
+  /* פעולה שסוגרת למישהו גישה או מוחקת: לוחצים פעמיים */
+  function twice(id, t, cls, f) { return btn(sure === id ? 'בטוח? ללחוץ שוב' : t, cls, function () { if (sure === id) return f(); sure = id; draw(true); }); }
+  function to(v, id) { view = v; cur = id || 0; sure = ''; given = null; draw(); scrollTo(0, 0); }
+
+  function item(l, sub) { var s = status(l); return btn([h('span', {}, h('b', {}, l.name), h('small', {}, sub || [l.city, l.devs.length + ' מתוך ' + l.max + ' מכשירים'].filter(Boolean).join(' · '))), h('span', { cls: 'tag ' + s[1] }, s[0])], 'item', function () { to('one', l.id); }); }
+  var V = {
+    today: function () {
+      var t = function (f, x, hot) { var n = pick(f).length; return btn([h('b', {}, String(n)), x], hot && n ? 'hot' : '', function () { filter = f; q = ''; to('all'); }); }, todo = [];
+      pick('due').forEach(function (l) { todo.push(item(l, (l.next < today() ? 'היה צריך ב-' : '') + date(l.next) + (l.todo ? ': ' + l.todo : ': לחזור אליו'))); });
+      pick('late').filter(function (l) { return !due(l); }).forEach(function (l) { todo.push(item(l, 'שולם עד ' + date(l.paid))); });
+      list.filter(function (l) { return !due(l) && !late(l) && !l.blocked && (!l.devs.length && Date.now() - l.made > DAY || quiet(l)); }).forEach(function (l) { todo.push(item(l, l.devs.length ? 'נכנס לאחרונה ' + when(seen(l)) : 'קיבל גישה ' + when(l.made) + ' ועוד לא הפעיל')); });
+      return [h('h1', {}, 'הסופרים שלי'), h('div', { cls: 'tiles' }, t('on', 'פעילים'), t('wait', 'עוד לא הפעילו'), t('due', 'לחזור אליהם', true), t('late', 'התשלום עבר', true)),
+        h('h2', { style: 'margin:26px 0 0' }, 'מחכים לך'), todo.length ? todo : card(h('p', { style: 'margin:0' }, list.length ? 'אין כלום שמחכה. כשיגיע זמן לחזור למישהו, כשתשלום עבר או כשסופר הפסיק להיכנס, הוא יופיע כאן.' : 'כאן יופיע מי שצריך לחזור אליו, מי שהתשלום שלו עבר ומי שהפסיק להיכנס.')), h('div', { style: 'margin-top:18px' }, btn('להוסיף סופר', 'm', function () { to('edit'); }, { style: 'width:100%' }))];
+    },
+    all: function () {
+      var box = h('div'), inp = h('input', { type: 'search', value: q, placeholder: 'שם, טלפון, מייל או עיר', 'aria-label': 'חיפוש סופר' }), fillBox = function () {
+        var s = q.trim().toLowerCase(), d = s.replace(/\D/g, ''), r = pick(filter).filter(function (l) { return !s || [l.name, l.email, l.city, l.note].join(' ').toLowerCase().indexOf(s) >= 0 || d.length > 2 && intl(l.phone).indexOf(intl(d)) >= 0; });
+        box.replaceChildren.apply(box, r.length ? r.map(function (l) { return item(l); }) : [card(h('p', { style: 'margin:0' }, list.length ? 'אין סופרים שמתאימים לחיפוש.' : 'עוד אין סופרים. מוסיפים את הראשון, והוא יופיע כאן.'))]); };
+      inp.oninput = function () { q = inp.value; fillBox(); }; fillBox();
+      return [h('h1', {}, 'סופרים'), row(btn('להוסיף סופר', 'm g', function () { to('edit'); }), btn('לשמור לאקסל', 'g', excel, { disabled: !list.length })), h('div', { style: 'margin-top:12px' }, inp), h('div', { cls: 'chips' }, Object.keys(FILTERS).map(function (f) { return btn(FILTERS[f][0] + ' ' + pick(f).length, '', function () { filter = f; draw(true); }, { 'aria-pressed': String(f === filter) }); })), box];
+    },
+    one: function () {
+      var l = one(); if (!l) { view = 'all'; return V.all(); } var s = status(l), info = h('dl'), add = function (k, v) { if (v) { info.appendChild(h('dt', {}, k)); info.appendChild(h('dd', {}, v)); } };
+      add('טלפון', l.phone && h('bdi', {}, l.phone)); add('מייל', l.email && h('bdi', {}, l.email)); add('עיר', l.city); add('מחיר', l.price !== null && Number(l.price) + ' ש"ח'); add('שולם עד', l.paid && date(l.paid) + (l.strict ? ', ואז נסגר לבד' : '')); add('לחזור אליו', l.next && date(l.next) + (l.todo ? ': ' + l.todo : '')); add('הערות', l.note);
+      var kind = 'pc', num = h('input', { cls: 'ltr', inputmode: 'numeric', maxlength: 5, id: 'num', autocomplete: 'off' }), kinds = h('div', { cls: 'chips' }), ks = function () { kinds.replaceChildren.apply(kinds, [['pc', 'מחשב'], ['app', 'אפליקציה']].map(function (k) { return btn(k[1], '', function () { kind = k[0]; ks(); }, { 'aria-pressed': String(kind === k[0]) }); })); }; ks();
+      var note = h('textarea', { id: 'note', style: 'min-height:80px', maxlength: 2000 }), gt = given && 'קוד ההפעלה ל' + (given.kind === 'pc' ? 'מחשב' : 'אפליקציה') + ' שלך: ' + code4(given.act) + '\nהוא מתאים רק למכשיר שמספרו ' + given.num + '.';
+      return [btn('חזרה לרשימה', '', function () { to('all'); }), h('h1', { style: 'margin-top:16px' }, l.name), h('p', {}, h('span', { cls: 'tag ' + s[1] }, s[0])),
+        row(l.phone && h('a', { cls: 'b g', href: 'tel:+' + intl(l.phone), on: function () { act('log', l.id, { kind: 'call' }); } }, 'להתקשר'), btn('לשלוח הודעה', 'm g', function () { to('send', l.id); }), btn('לערוך פרטים', 'g', function () { to('edit', l.id); })),
+        info.children.length ? card(info) : card(h('p', { style: 'margin:0' }, 'עוד אין טלפון או מייל. עורכים את הפרטים, ואפשר יהיה לשלוח לו ישר מכאן.')), l.next && h('div', { style: 'margin-top:10px' }, btn('טיפלתי בזה', '', function () { act('done', l.id, {}, 'סומן כטופל'); })),
+        card(h('h2', {}, 'הכניסה שלו'), h('div', { cls: 'code' }, code4(l.code)), row(btn('לשלוח לו את הקישור', 'm g', function () { to('send', l.id); tpl = 'access'; draw(); }, { disabled: l.blocked }), btn('להעתיק', 'g', function () { navigator.clipboard.writeText(fill(TEXTS.access[2], l)).then(function () { say('הועתק'); }, function () { say('הדפדפן לא מאפשר להעתיק', true); }); })),
+          h('p', { style: 'margin:14px 0 4px' }, l.devs.length + ' מתוך ' + l.max + ' מכשירים מחוברים'), h('ul', {}, l.devs.map(function (d) { return h('li', {}, h('div', {}, d.name || 'מכשיר', h('small', {}, d.kind === 'pc' ? 'הופעל ' + when(d.made) + ', מספר ' + (d.num + 10000) : 'נראה ' + when(d.seen))), twice('d' + d.id, 'להסיר', 'r', function () { act('drop', l.id, { dev: d.id }, d.kind === 'pc' ? 'הוסר מהרשימה. מחשב בלי אינטרנט ממשיך להיפתח.' : 'המכשיר הוסר, והמקום התפנה'); })); }))),
+        card(h('h2', {}, 'להפעיל מכשיר בלי אינטרנט'), h('p', { cls: 'soft' }, 'הסופר פותח את התוכנה ומוסר לך את המספר שמופיע בה. הקוד שתיתן לו מתאים רק למכשיר הזה.'), kinds, h('label', { 'for': 'num' }, 'המספר שמופיע אצלו'), num, h('div', { style: 'margin-top:10px' }, btn('ליצור קוד הפעלה', 'm', function () { var n = parseInt(num.value, 10); act('act', l.id, { dev: kind, num: n >= 10000 ? n - 10000 : -1 }, 'הקוד מוכן', function (r) { given = { act: r.act, num: n, kind: kind }; }); }, { style: 'width:100%' })),
+          given && [h('div', { cls: 'code' }, code4(given.act)), row(l.phone && btn('לשלוח בוואטסאפ', 'm g', function () { go(wa(l, gt)); act('log', l.id, { kind: 'wa', body: 'קוד הפעלה' }); }), l.email && btn('לשלוח במייל', 'g', function () { go(mail(l.email, '', 'קוד הפעלה למעקב שורות', gt)); act('log', l.id, { kind: 'mail', body: 'קוד הפעלה' }); }))]),
+        card(h('h2', {}, 'מה היה'), h('label', { 'for': 'note' }, 'לרשום משהו'), note, h('div', { style: 'margin:10px 0' }, btn('לשמור', '', function () { if (note.value.trim()) act('log', l.id, { kind: 'note', body: note.value }, 'נרשם'); })), h('ul', {}, l.log.map(function (o) { return h('li', {}, h('div', { style: 'white-space:pre-wrap' }, ({ 'new': 'נוסף לרשימה', dev: 'חיבר מכשיר', drop: 'הוסר מכשיר', block: 'נחסם', unblock: 'נפתח שוב', code: 'הקישור הוחלף', wa: 'נפתחה הודעת וואטסאפ', mail: 'נפתח מייל', call: 'שיחת טלפון', note: '', done: 'טופל' })[o.kind] + (o.body ? (o.kind === 'note' ? '' : ': ') + o.body : ''), h('small', {}, when(o.at)))); }))),
+        card(h('h2', {}, 'שליטה בגישה'), row(l.blocked ? btn('לפתוח שוב', 'm g', function () { act('unblock', l.id, {}, l.name + ' יכול להיכנס שוב'); }) : twice('b', 'לחסום', 'r g', function () { act('block', l.id, {}, 'הגישה של ' + l.name + ' נסגרה'); }), twice('c', 'להחליף קישור', 'g', function () { act('code', l.id, {}, 'יש קישור חדש. הישן כבר לא מחבר מכשירים'); }), twice('x', 'למחוק לגמרי', 'r g', function () { act('del', l.id, {}, l.name + ' נמחק', function () { view = 'all'; }); })), h('p', { cls: 'soft', style: 'margin:12px 0 0' }, 'חסימה פועלת בדפדפן ובאפליקציה ברגע שיש להם אינטרנט. מחשב שהופעל בלי אינטרנט אי אפשר לסגור מרחוק.'))];
+    },
+    edit: function () {
+      var l = one() || { name: '', phone: '', email: '', city: '', note: '', price: null, paid: null, strict: false, next: null, todo: '', max: 3 }, max = l.max, f = {}, n = h('span', { cls: 'num', 'aria-live': 'polite' }, String(max)), step = function (d) { max = Math.max(1, Math.min(10, max + d)); n.textContent = max; };
+      var inp = function (k, t, o) { f[k] = h(k === 'note' ? 'textarea' : 'input', Object.assign({ id: 'f-' + k, value: l[k] === null ? '' : l[k], autocomplete: 'off' }, o)); return [h('label', { 'for': 'f-' + k }, t), f[k]]; }; f.strict = h('input', { type: 'checkbox', checked: l.strict });
+      var form = h('form', {}, card(inp('name', 'שם הסופר', { maxlength: 60 }), inp('phone', 'טלפון', { type: 'tel', cls: 'ltr', maxlength: 30 }), inp('email', 'מייל', { type: 'email', cls: 'ltr', maxlength: 120 }), inp('city', 'עיר', { maxlength: 60 }), h('div', { cls: 'row', style: 'margin-top:16px' }, h('b', { cls: 'g' }, 'כמה מכשירים מותר לו'), btn('−', 'sq', function () { step(-1); }, { 'aria-label': 'פחות מכשירים' }), n, btn('+', 'sq', function () { step(1); }, { 'aria-label': 'יותר מכשירים' }))),
+        card(inp('price', 'מחיר בשקלים, אם יש', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', cls: 'ltr' }), inp('paid', 'שולם עד', { type: 'date' }), h('label', { cls: 'chk' }, f.strict, 'לסגור את הגישה לבד כשהתאריך עובר')), card(inp('next', 'מתי לחזור אליו', { type: 'date' }), inp('todo', 'בקשר למה', { maxlength: 200 }), inp('note', 'הערות', { maxlength: 2000 })), h('div', { cls: 'save' }, h('button', { cls: 'm' }, 'לשמור')));
+      form.onsubmit = function (e) { e.preventDefault(); var d = { max: max, strict: f.strict.checked }; ['name', 'phone', 'email', 'city', 'price', 'paid', 'next', 'todo', 'note'].forEach(function (k) { d[k] = f[k].value.trim(); }); if (!d.name) { f.name.focus(); return say(WHY.name, true); } if (d.strict && !d.paid) { f.paid.focus(); return say('כדי לסגור לבד צריך תאריך', true); } if (d.phone && !/^\d{9,15}$/.test(intl(d.phone))) { f.phone.focus(); return say('מספר הטלפון לא נראה נכון', true); } act('save', cur, d, cur ? 'נשמר' : d.name + ' נוסף. עכשיו שולחים לו את הקישור.', function (r) { cur = r.id; view = 'one'; scrollTo(0, 0); }); };
+      return [btn('חזרה', '', function () { to(cur ? 'one' : 'all', cur); }), h('h1', { style: 'margin-top:16px' }, cur ? 'הפרטים של ' + l.name : 'סופר חדש'), form];
+    },
+    send: function () {
+      var l = one(), who = l ? [l] : pick(group).filter(function (x) { return group === 'off' || !x.blocked; }), sub = h('input', { id: 'sub', value: draft ? draft[0] : TEXTS[tpl][1] }), body = h('textarea', { id: 'body', style: 'min-height:210px', value: draft ? draft[1] : TEXTS[tpl][2] }), hold = function () { draft = [sub.value, body.value]; }; sub.oninput = body.oninput = hold;
+      var personal = function () { return /\{/.test(body.value); }, mails = who.filter(function (x) { return x.email; }), one1 = function (x) {
+        return h('li', {}, h('div', {}, h('b', {}, x.name), sent[x.id] && h('small', {}, 'נפתח ב' + sent[x.id])), h('div', { cls: 'row', style: 'flex:none' }, x.phone && btn('וואטסאפ', 'm', function () { go(wa(x, fill(body.value, x))); sent[x.id] = 'וואטסאפ'; hold(); act('log', x.id, { kind: 'wa', body: fill(body.value, x).slice(0, 300) }); }), x.email && btn('מייל', '', function () { go(mail(x.email, '', fill(sub.value, x), fill(body.value, x))); sent[x.id] = 'מייל'; hold(); act('log', x.id, { kind: 'mail', body: fill(body.value, x).slice(0, 300) }); }), !x.phone && !x.email && btn('להוסיף פרטים', '', function () { to('edit', x.id); }))); };
+      return [l && btn('חזרה ל' + l.name, '', function () { to('one', l.id); }), h('h1', { style: 'margin-top:' + (l ? 16 : 0) + 'px' }, l ? 'הודעה ל' + l.name : 'הודעה לסופרים'), h('div', { cls: 'chips' }, Object.keys(TEXTS).map(function (t) { return btn(TEXTS[t][0], '', function () { tpl = t; draft = null; sent = {}; draw(true); }, { 'aria-pressed': String(t === tpl) }); })),
+        card(h('label', { 'for': 'body' }, 'הטקסט'), body, h('p', { cls: 'soft', style: 'margin:8px 0 0' }, 'במקום {שם} ייכנס השם של כל אחד.'), h('label', { 'for': 'sub' }, 'נושא, רק למייל'), sub),
+        !l && h('div', { cls: 'chips' }, Object.keys(FILTERS).map(function (f) { return btn(FILTERS[f][0], '', function () { group = f; draw(true); }, { 'aria-pressed': String(f === group) }); })),
+        card(h('h2', {}, l ? 'לשלוח' : 'למי'), h('p', { cls: 'soft' }, 'ההודעה נפתחת אצלך מוכנה, ונשאר רק ללחוץ "שליחה".'), who.length ? h('ul', {}, who.map(one1)) : h('p', { style: 'margin:0' }, 'אין סופרים בקבוצה הזו.'),
+          !l && mails.length > 1 && h('div', { style: 'margin-top:12px' }, btn('מייל אחד לכל ה-' + mails.length, 'm', function () { if (/\{(?!שם\})/.test(body.value)) return say('בטקסט הזה יש פרטים אישיים, ולכן שולחים לכל אחד בנפרד', true); go(mail('', mails.map(function (x) { return x.email; }).join(','), sub.value, body.value.replace(/ ?\{שם\}/g, ''))); }, { style: 'width:100%' }), h('p', { cls: 'soft', style: 'margin:8px 0 0' }, 'הכתובות בעותק נסתר: אף אחד לא רואה את האחרים. השם לא מופיע.')))];
+    }
+  };
+  var tpl = 'access', draft = null, group = 'all', sent = {};
+  function excel() {
+    var c = function (x) { x = String(x === null || x === undefined ? '' : x); if (/^[=+\-@]/.test(x)) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; }, r = [['שם', 'טלפון', 'מייל', 'עיר', 'מצב', 'מכשירים', 'מותר', 'מחיר', 'שולם עד', 'לחזור אליו', 'בקשר למה', 'הערות', 'נוסף']].concat(list.map(function (l) { return [l.name, l.phone, l.email, l.city, status(l)[0], l.devs.length, l.max, l.price, l.paid, l.next, l.todo, l.note, iso(new Date(l.made))]; }));
+    var a = h('a', { href: URL.createObjectURL(new Blob(['\ufeff' + r.map(function (x) { return x.map(c).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' })), download: 'הסופרים-שלי-' + today() + '.csv' }); document.body.appendChild(a); a.click(); a.remove();
+  }
+  function draw(stay) {
+    var y = scrollY, m = $('main'); m.replaceChildren(); V[view]().forEach(function add(x) { if (Array.isArray(x)) x.forEach(add); else if (x && x.nodeType) m.appendChild(x); }); if (stay) scrollTo(0, y);
+    $('nav').hidden = false; $('nav').replaceChildren.apply($('nav'), [['today', 'היום'], ['all', 'סופרים'], ['send', 'הודעה']].map(function (n) { return btn(n[1], '', function () { draft = null; sent = {}; to(n[0]); }, view === n[0] && !(n[0] === 'send' && cur) || n[0] === 'all' && /one|edit/.test(view) ? { 'aria-current': 'page' } : {}); }));
+  }
+  if (key) { $('main').textContent = 'טוען…'; act('list'); } else shut();
+  // מי שחוזר לדף אחרי זמן רואה מצב עדכני, אבל לא באמצע כתיבה
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && key && (view === 'today' || view === 'all')) act('list'); });
+})();
+</script>
+</body>
+</html>

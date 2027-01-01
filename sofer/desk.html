@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0F2148">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<title>מעקב שורות</title>
+<style>
+@font-face{font-family:Heebo;src:url(heebo.ttf);font-weight:100 900}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#EEF3FB;color:#0F2148;font:18px/1.5 Heebo,Arial,sans-serif}
+main{width:100%;max-width:420px}img{width:72px;height:72px;border-radius:18px;display:block;margin-bottom:20px}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px;font-weight:800}p{margin:0 0 20px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input{width:100%;height:60px;border:2px solid #0F2148;border-radius:14px;background:#fff;color:inherit;font:700 22px Heebo,monospace;letter-spacing:1px;text-align:center;direction:ltr;text-transform:uppercase}
+button{width:100%;min-height:56px;margin-top:14px;border:0;border-radius:14px;background:#0F2148;color:#fff;font:700 19px Heebo,Arial,sans-serif;cursor:pointer}
+button.b{background:transparent;color:inherit;border:2px solid #0F2148}button:disabled{opacity:.6}:focus-visible{outline:3px solid #B97A00;outline-offset:3px}
+.num b{font-size:30px;letter-spacing:2px}#e{margin:14px 0 0;color:#8F2928;font-weight:600}#e:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<img src="icon.svg" alt="">
+<p id="wait" role="status">נפתח…</p>
+<div id="box" hidden>
+<h1 id="h"></h1>
+<p id="p">הקוד שייך רק לך, ועובד במספר מכשירים מוגבל. לוחצים כדי להפעיל את המכשיר הזה.</p>
+<p id="num" class="num" hidden>המספר של המכשיר הזה: <b id="n"></b><br>מוסרים אותו למי שנתן לך את התוכנה, ומקבלים קוד הפעלה.</p>
+<form id="form"><label for="c">הקוד שקיבלת</label><input id="c" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="go">להפעיל במכשיר הזה</button></form>
+<p id="e" role="alert"></p>
+<button id="again" hidden>לנסות שוב</button>
+<button id="save" class="b" hidden>לשמור את הרישומים שלי לקובץ</button>
+</div>
+</main>
+<script src="desk-gate.js?mycqh8pk"></script>
+</body>
+</html>
