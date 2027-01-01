@@ -87,5 +87,5 @@
     var x = near(n, goal, page, live); if (!x) return null;
     return [fill(T[x[0]][n % T[x[0]].length], x[1], unit), live && pace > 0 && x[1] && x[1] <= 10 ? 'בערך ' + mins(x[1] * pace) + '.' : '', T[x[2]][n % T[x[2]].length]];
   }
-  root.Cheer = { near: near, fill: fill, home: home, about: about, next: next, line: line, pick: pick, size: size, rows: rows, ORDER: ORDER, facts: facts, tail: tail };
+  root.Cheer = { WHY: WHY, near: near, fill: fill, home: home, about: about, next: next, line: line, pick: pick, size: size, rows: rows, ORDER: ORDER, facts: facts, tail: tail };
 })(typeof window === 'undefined' ? module.exports : window);

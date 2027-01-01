@@ -1,7 +1,7 @@
 /* החשבון של האפליקציה, בלי מסכים. נבדק ב-tests/core.js */
 (function (root) {
   'use strict';
-  var DEF = { wishes: [], works: [{ id: 'amud', name: 'עמוד', plural: 'עמודים', lines: 42, price: 0, off: 0 }, { id: 'mezuza', name: 'מזוזה', plural: 'מזוזות', lines: 21, price: 0, off: 0 }], cur: 'amud', start: 1, showPay: false, plan: null, run: null, showTime: true, members: [], aim: null, sched: { mode: 'auto', blocks: [] }, auto: [], desk: false, goals: null, deskSet: null, prefs: null, rows: null, writer: '', tools: [], care: {}, buys: [], people: [], brain: null, turn: null };
+  var DEF = { wishes: [], works: [{ id: 'amud', name: 'עמוד', plural: 'עמודים', lines: 42, price: 0, off: 0 }, { id: 'mezuza', name: 'מזוזה', plural: 'מזוזות', lines: 21, price: 0, off: 0 }], cur: 'amud', start: 1, showPay: false, plan: null, run: null, showTime: true, members: [], aim: null, sched: { mode: 'auto', blocks: [] }, auto: [], desk: false, goals: null, deskSet: null, prefs: null, rows: null, writer: '', tools: [], care: {}, buys: [], people: [], brain: null, turn: null, upTo: null, damp: null };
   var PARTS = [{ name: 'בבוקר', to: 720 }, { name: 'בצהריים', to: 960 }, { name: 'אחר הצהריים', to: 1200 }, { name: 'בערב', to: 1440 }];
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function key(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
@@ -235,21 +235,43 @@
   /* p: כמה מהיעד נכתב. t: כמה מהיום עבר. בתחילת היום מתחילים מ-70 ועולים עם השורות. בסוף היום 30% מהיעד ומטה הם 0, ורק יעד מלא הוא 100 */
   function mark(p, t) { if (p >= 1) return 100; var a = 70 + 30 * p, z = Math.max(0, p - .3) / .7 * 100; return Math.min(99, Math.max(0, Math.round(a + (z - a) * t * t))); }
   function grade(s) { return s >= 90 ? 'מצוין' : s >= 80 ? 'טוב מאוד' : s >= 65 ? 'טוב' : s >= 45 ? 'אפשר להשלים' : s >= 20 ? 'מפגר אחרי היעד' : 'רחוק מהיעד'; }
+  /* ---- מתי סיימו ומתי התחילו ---- הלילה הוא עדיפות שנייה. סיום היעד עד 16:00 = 100, ב-19:00 = 90, ב-22:00 = 70, ומשם ממשיך לרדת.
+     במוצאי שבת אי אפשר לכתוב ביום, ולכן שם השעה לא מורידה. h: שעה ביום, אחרי חצות 24 ומעלה */
+  var LATE = [[16, 100], [19, 90], [22, 70], [24, 50], [28, 30]];
+  function cap(day, t) {
+    var h = (t - date(day).setHours(0, 0, 0, 0)) / 36e5, i; if (slot(null, day).t === 'motz' || h <= 16) return 100; for (i = 1; i < LATE.length; i++) if (h <= LATE[i][0]) return LATE[i - 1][1] + (LATE[i][1] - LATE[i - 1][1]) * (h - LATE[i - 1][0]) / (LATE[i][0] - LATE[i - 1][0]); return 30;
+  }
+  /* יוזמה: התחלה לפני 9 בבוקר מוסיפה עד 8 נקודות, וב-5:30 את כולן. רק אם באמת נכתב אז: לפחות שישית מהיעד עד 10 בבוקר */
+  var PLUS = 8;
+  function early(day, start, list, goal, now) {
+    var z = date(day).setHours(0, 0, 0, 0), h = (start - z) / 36e5, n = 0; if (!start || h < 3 || h >= 9) return 0; list.forEach(function (x) { if (x[0] <= Math.min(now, z + 36e6)) n += x[1]; });
+    return PLUS * Math.min(1, (9 - h) / 3.5) * Math.min(1, n / Math.max(1, goal / 6));
+  }
+  /* הציון ברגע now. list: [מתי, כמה שורות]. start: מתי התחילו לכתוב היום. one: כמה זמן לוקחת שורה.
+     מי שהגיע ליעד מקבל לפי הרגע שבו הגיע, ושורות נוספות אחר כך לא מורידות. מי שעוד לא הגיע לא יכול לקבל יותר ממי שמסיים עכשיו */
+  function point(list, day, goal, a, start, one, now) {
+    var n = 0, was = 0, end = 0, l = list.filter(function (x) { return x[0] <= now && x[1] > 0; }).sort(function (x, y) { return x[0] - y[0]; }), plus, i; for (i = 0; i < l.length; i++) { n += l[i][1]; if (!end && n >= goal) end = Math.max(was, l[i][0] - (n - goal) * one); was = l[i][0]; }
+    plus = early(day, start, l, goal, now); return end ? { v: Math.min(100, Math.round(cap(day, end) + plus)), end: end, plus: Math.round(plus) } : { v: Math.min(99, Math.round(Math.min(mark(n / goal, gone(a, now)), cap(day, now)) + (n ? plus : 0))), end: 0, plus: Math.round(plus) };
+  }
+  /* מתי התחילה הכתיבה הראשונה של היום, לפי השעון. 0 כשלא נמדד */
+  function began(ts, c, day) { var t = ts.reduce(function (m, e) { return e.day === day && e.lines > 0 ? Math.min(m, e.at - e.lines * 6e4) : m; }, Infinity), r = c.run; if (r && !r.train && (r.day || key(new Date(r.at))) === day) t = Math.min(t, r.at); return t === Infinity ? 0 : t; }
   /* goal: היעד של היום. now: הרגע שבודקים. cut: רישומים מהרגע הזה והלאה לא נכנסים לקצב לשעה, כי הזמן או השורות שלהם עוד לא שלמים.
      הקצב לשעה (hour, ו-rate מול הרגיל) הוא למידע בלבד. null כשאין יעד, או כשהיום עוד לא התחיל ולא נכתב כלום */
   function score(es, ts, c, day, goal, now, cut) {
-    var n = totals(es)[day] || 0, m = 0, got = 0, want = 0, old = function (e) { return e.day < day; }, in_ = function (e) { return e.day === day && (!cut || e.at < cut); }, a, b, r, t = gone(hours(c, day), now);
+    var p, n = totals(es)[day] || 0, m = 0, got = 0, want = 0, old = function (e) { return e.day < day; }, in_ = function (e) { return e.day === day && (!cut || e.at < cut); }, a, b, r, t = gone(hours(c, day), now);
     if (!goal || !n && !t) return null; a = es.filter(old); b = ts.filter(old);
     c.works.forEach(function (w) {
       var q = ts.reduce(function (x, e) { return x + (in_(e) && e.kind === 'time:' + w.id ? e.lines : 0); }, 0), l = es.reduce(function (x, e) { return x + (in_(e) && kind(e) === w.id ? e.lines : 0); }, 0), u;
       if (!q || !l) return; m += q; got += l; u = speed(a, b, w, day); want += u ? q / u : 0; if (!u) want = NaN;
     });
     r = { n: n, goal: goal, done: Math.round(n / goal * 100), past: Math.round(t * 100), hour: m ? got / m * 60 : 0, rate: want > 0 ? Math.round(got / want * 100) : 0 };
-    r.score = mark(n / goal, t); r.name = grade(r.score); return r;
+    p = point(es.filter(function (e) { return e.day === day; }).map(function (e) { return [e.at, e.lines]; }), day, goal, hours(c, day), began(ts, c, day), (speed(es, ts, work(c, c.cur), day) || 5) * 6e4, now); r.score = p.v; r.end = p.end; r.plus = p.plus; r.name = grade(r.score); return r;
   }
+  /* איך הציון נקבע, במשפט */
+  function scoreSay(x) { var q = x.end ? new Date(x.end) : null; return (q ? 'הגעת ליעד ב-' + two(q.getHours()) + ':' + two(q.getMinutes()) + '. ' : '') + (x.plus ? 'התחלת מוקדם, וזה מוסיף ' + (x.plus === 1 ? 'נקודה' : x.plus + ' נקודות') + '. ' : '') + 'מי שמשלים את היעד עד 4 אחר הצהריים מקבל 100, ב-7 בערב 90 וב-10 בלילה 70. התחלה לפני 9 בבוקר מוסיפה עד ' + PLUS + ' נקודות. במוצאי שבת השעה לא מורידה.'; }
   /* הציון לאורך היום, לגרף. list: [מתי, כמה שורות]. מחזיר [מתי, ציון] מתחילת היום ועד עכשיו */
-  function curve(list, c, day, goal, now) {
-    if (!goal) return []; var a = hours(c, day), from = list.reduce(function (x, y) { return Math.min(x, y[0]); }, Math.min.apply(null, a.map(function (b) { return b[0]; }))), o = [], i, n = 36, at = function (t) { return [t, mark(list.reduce(function (s, y) { return s + (y[0] <= t ? y[1] : 0); }, 0) / goal, gone(a, t))]; };
+  function curve(list, c, day, goal, now, ts) {
+    if (!goal) return []; var a = hours(c, day), from = list.reduce(function (x, y) { return Math.min(x, y[0]); }, Math.min.apply(null, a.map(function (b) { return b[0]; }))), o = [], i, n = 36, start = began(ts || [], c, day), at = function (t) { return [t, point(list, day, goal, a, start, 3e5, t).v]; };
     from = Math.max(date(day).setHours(0, 0, 0, 0), from - 6e4); if (now <= from) return []; for (i = 0; i <= n; i++) o.push(at(from + (now - from) * i / n)); return o;
   }
   /* הכתיבה האחרונה שהסתיימה: from = מתי התחילה. null כשהזמן שלה לא נרשם */
@@ -336,5 +358,5 @@
   }
   /* כמה שורות מהמקום הנוכחי עד סוף שורה line. 0 כשהיא כבר נכתבה */
   function upLine(es, w, line) { return Math.max(0, Math.min(w.lines, line) - position(es, w).line); }
-  root.Core = { turn: turn, offAt: offAt, asideSum: asideSum, asideKey: asideKey, session: session, upLine: upLine, score: score, mark: mark, curve: curve, hours: hours, gone: gone, half: half, goals: goals, usual: usual, worthOf: worthOf, worth: worth, since: since,  split: split, earn: earn, income: income, weekOf: weekOf, num: num, unnum: unnum, heb: heb, holy: holy, holiday: holiday, monthOf: monthOf, SEASONS: SEASONS, slot: slot, base: base, targets: targets, look: look, say: say, planned: planned, until: until, isTime: isTime, speed: speed, recap: recap, minutes: minutes, rest: rest, workdays: workdays, plan: plan, written: written, pace: pace, status: status, target: target, sum: sum, DEF: DEF, PARTS: PARTS, two: two, key: key, date: date, shift: shift, mod: mod, kind: kind, conf: conf, work: work, count: count, position: position, advance: advance, relocate: relocate, units: units, period: period, totals: totals, minute: minute, upTo: upTo, daysBefore: daysBefore, mean: mean, compare: compare, parts: parts, first: first, explain: explain, brief: brief, pick: pick, strongest: strongest, mood: mood };
+  root.Core = { turn: turn, offAt: offAt, asideSum: asideSum, asideKey: asideKey, session: session, upLine: upLine, score: score, scoreSay: scoreSay, mark: mark, cap: cap, curve: curve, hours: hours, gone: gone, half: half, goals: goals, usual: usual, worthOf: worthOf, worth: worth, since: since,  split: split, earn: earn, income: income, weekOf: weekOf, num: num, unnum: unnum, heb: heb, holy: holy, holiday: holiday, monthOf: monthOf, SEASONS: SEASONS, slot: slot, base: base, targets: targets, look: look, say: say, planned: planned, until: until, isTime: isTime, speed: speed, recap: recap, minutes: minutes, rest: rest, workdays: workdays, plan: plan, written: written, pace: pace, status: status, target: target, sum: sum, DEF: DEF, PARTS: PARTS, two: two, key: key, date: date, shift: shift, mod: mod, kind: kind, conf: conf, work: work, count: count, position: position, advance: advance, relocate: relocate, units: units, period: period, totals: totals, minute: minute, upTo: upTo, daysBefore: daysBefore, mean: mean, compare: compare, parts: parts, first: first, explain: explain, brief: brief, pick: pick, strongest: strongest, mood: mood };
 })(typeof window === 'undefined' ? module.exports : window);
